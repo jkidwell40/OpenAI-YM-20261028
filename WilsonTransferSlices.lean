@@ -1,0 +1,171 @@
+import RectangularWilsonPartition
+
+/-!
+# Stage 8.2A: exact spatial/temporal disassembly of rectangular links
+
+COMPILATION CANDIDATE. Uses the public convention `timeAxis = Fin.last 3`.
+This file changes no verified source, introduces no axioms, and says nothing
+about positivity or transfer-operator traces.
+
+The gauge field on a periodic rectangular four-torus is equivalent, as raw
+finite link-data, to a time-indexed pair of spatial links and temporal links.
+-/
+
+set_option autoImplicit false
+noncomputable section
+
+namespace YangMills
+
+/-- Periodic Euclidean time coordinate (the final public axis). -/
+abbrev TransferTimeIndex (s : RectangularSides) := ZMod (s timeAxis).val
+
+/-- A spatial site has the first three of the four independent side lengths. -/
+abbrev TransferSpatialSite (s : RectangularSides) :=
+  (i : SpaceAxis) → ZMod (s i.castSucc).val
+
+/-- The spatial links on one time slice. -/
+abbrev TransferSpatialLinks (g : GaugeGroup) (s : RectangularSides) :=
+  (TransferSpatialSite s × SpaceAxis) → g.image
+
+/-- The temporal links joining one slice to the next. -/
+abbrev TransferTemporalLinks (g : GaugeGroup) (s : RectangularSides) :=
+  TransferSpatialSite s → g.image
+
+/-- Assemble four coordinates from a spatial point and a time coordinate. -/
+def transferJoinSite {s : RectangularSides} (t : TransferTimeIndex s)
+    (x : TransferSpatialSite s) : RectangularSite s :=
+  fun i => Fin.lastCases t (fun j : SpaceAxis => x j) i
+
+/-- Restrict a four-dimensional point to its spatial coordinates. -/
+def transferSpaceOf {s : RectangularSides} (x : RectangularSite s) :
+    TransferSpatialSite s :=
+  fun i => x i.castSucc
+
+@[simp] theorem transferJoinSite_time {s : RectangularSides}
+    (t : TransferTimeIndex s) (x : TransferSpatialSite s) :
+    (transferJoinSite t x) timeAxis = t := rfl
+
+@[simp] theorem transferJoinSite_space {s : RectangularSides}
+    (t : TransferTimeIndex s) (x : TransferSpatialSite s)
+    (i : SpaceAxis) :
+    (transferJoinSite t x) i.castSucc = x i := rfl
+
+@[simp] theorem transferSpaceOf_join {s : RectangularSides}
+    (t : TransferTimeIndex s) (x : TransferSpatialSite s) :
+    transferSpaceOf (transferJoinSite t x) = x := by
+  funext i
+  rfl
+
+/-- A site can be reconstructed exactly from its three spatial coordinates
+    and its time coordinate. -/
+theorem transferJoinSite_split {s : RectangularSides}
+    (x : RectangularSite s) :
+    transferJoinSite (x timeAxis) (transferSpaceOf x) = x := by
+  funext i
+  refine Fin.lastCases ?_ ?_ i
+  · rfl
+  · intro j
+    rfl
+
+/-- Advancing along a spatial axis does not change the time coordinate. -/
+theorem transferJoinSite_spatialStep {s : RectangularSides}
+    (t : TransferTimeIndex s) (x : TransferSpatialSite s)
+    (i : SpaceAxis) :
+    transferJoinSite t (x + Pi.single i 1) =
+      transferJoinSite t x + Pi.single i.castSucc 1 := by
+  funext j
+  refine Fin.lastCases ?_ ?_ j
+  · simp [transferJoinSite, Pi.add_apply, Pi.single_apply]
+  · intro k
+    simp [transferJoinSite, Pi.add_apply, Pi.single_apply]
+
+/-- The temporal step occurs along the final, fourth coordinate. -/
+theorem transferJoinSite_timeStep {s : RectangularSides}
+    (t : TransferTimeIndex s) (x : TransferSpatialSite s) :
+    transferJoinSite (t + 1) x =
+      transferJoinSite t x + Pi.single timeAxis 1 := by
+  funext j
+  refine Fin.lastCases ?_ ?_ j
+  · simp [transferJoinSite, Pi.add_apply, Pi.single_apply]
+  · intro k
+    simp [transferJoinSite, Pi.add_apply, Pi.single_apply]
+
+/-- Extract all spatial-link slices from one four-dimensional gauge field. -/
+def transferSpatialLayers {g : GaugeGroup} {s : RectangularSides}
+    (U : RectangularConfiguration g s) :
+    TransferTimeIndex s → TransferSpatialLinks g s :=
+  fun t e => U (transferJoinSite t e.1, e.2.castSucc)
+
+/-- Extract all temporal-link layers from one four-dimensional gauge field. -/
+def transferTemporalLayers {g : GaugeGroup} {s : RectangularSides}
+    (U : RectangularConfiguration g s) :
+    TransferTimeIndex s → TransferTemporalLinks g s :=
+  fun t x => U (transferJoinSite t x, timeAxis)
+
+/-- Assemble link layers without temporal gauge fixing. -/
+def transferAssemble {g : GaugeGroup} {s : RectangularSides}
+    (A : TransferTimeIndex s → TransferSpatialLinks g s)
+    (H : TransferTimeIndex s → TransferTemporalLinks g s) :
+    RectangularConfiguration g s :=
+  fun e =>
+    let x := e.1
+    Fin.lastCases
+      (H (x timeAxis) (transferSpaceOf x))
+      (fun i : SpaceAxis => A (x timeAxis) (transferSpaceOf x, i)) e.2
+
+/-- Disassembly followed by assembly preserves every spatial and temporal
+    link, including periodic boundary links. -/
+theorem transferAssemble_split {g : GaugeGroup} {s : RectangularSides}
+    (U : RectangularConfiguration g s) :
+    transferAssemble (transferSpatialLayers U) (transferTemporalLayers U) = U := by
+  funext e
+  rcases e with ⟨x, i⟩
+  refine Fin.lastCases ?_ ?_ i
+  · change U (transferJoinSite (x timeAxis) (transferSpaceOf x), timeAxis) =
+        U (x, timeAxis)
+    rw [transferJoinSite_split]
+  · intro j
+    change U (transferJoinSite (x timeAxis) (transferSpaceOf x), j.castSucc) =
+        U (x, j.castSucc)
+    rw [transferJoinSite_split]
+
+/-- Every proposed spatial layer is recovered after assembly. -/
+theorem transferSpatialLayers_assemble {g : GaugeGroup} {s : RectangularSides}
+    (A : TransferTimeIndex s → TransferSpatialLinks g s)
+    (H : TransferTimeIndex s → TransferTemporalLinks g s) :
+    transferSpatialLayers (transferAssemble A H) = A := by
+  funext t e
+  rcases e with ⟨x, i⟩
+  simp [transferSpatialLayers, transferAssemble, transferSpaceOf]
+
+/-- Every proposed temporal layer is recovered after assembly. -/
+theorem transferTemporalLayers_assemble {g : GaugeGroup} {s : RectangularSides}
+    (A : TransferTimeIndex s → TransferSpatialLinks g s)
+    (H : TransferTimeIndex s → TransferTemporalLinks g s) :
+    transferTemporalLayers (transferAssemble A H) = H := by
+  funext t x
+  simp [transferTemporalLayers, transferAssemble, transferSpaceOf]
+
+/-- A true equivalence of the finite link-data types, not a gauge fixing. -/
+def transferLinkEquiv (g : GaugeGroup) (s : RectangularSides) :
+    RectangularConfiguration g s ≃
+      (TransferTimeIndex s → TransferSpatialLinks g s) ×
+      (TransferTimeIndex s → TransferTemporalLinks g s) where
+  toFun U := (transferSpatialLayers U, transferTemporalLayers U)
+  invFun p := transferAssemble p.1 p.2
+  left_inv := transferAssemble_split
+  right_inv := by
+    rintro ⟨A, H⟩
+    exact Prod.ext (transferSpatialLayers_assemble A H)
+      (transferTemporalLayers_assemble A H)
+
+end YangMills
+
+#check @YangMills.transferLinkEquiv
+#print axioms YangMills.transferJoinSite_split
+#print axioms YangMills.transferJoinSite_spatialStep
+#print axioms YangMills.transferJoinSite_timeStep
+#print axioms YangMills.transferAssemble_split
+#print axioms YangMills.transferSpatialLayers_assemble
+#print axioms YangMills.transferTemporalLayers_assemble
+#print axioms YangMills.transferLinkEquiv
