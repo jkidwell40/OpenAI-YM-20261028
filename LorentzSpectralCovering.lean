@@ -4,7 +4,7 @@ import LorentzBoostGeometry
 /-!
 # Stage 7, checkpoint 3: spectral covering and Lorentz energy-to-mass exclusion
 
-STATUS: CANDIDATE, NOT YET LEAN-COMPILED.
+STATUS: REVISED CANDIDATE; correction after first CI errors; not yet verified.
 
 This file combines TWO previously kernel-checked checkpoints:
 - `YM.Boundary.lorentz_null_preimage`: null spectral projection is
@@ -39,9 +39,8 @@ theorem lowMassCone_measurableSet (delta : ℝ) :
     (isClosed_singleton : IsClosed ({(0 : E4)})).measurableSet.compl
   have hM : MeasurableSet {p : E4 | m p < delta ^ 2} :=
     (isOpen_lt cont_m continuous_const).measurableSet
-  change MeasurableSet (cone ∩ {p : E4 | p ≠ 0} ∩
-    {p : E4 | m p < delta ^ 2})
-  exact (hCone.inter hNZ).inter hM
+  unfold lowMassCone
+  exact hCone.inter (hNZ.inter hM)
 
 /-- The physical positive-energy low-mass set lies either in the covered
     forward cone or outside that cone, which the spectrum condition excludes. -/
@@ -97,7 +96,7 @@ theorem lowMassCone_null_of_energyStrip_null
       lorentz_null_preimage R hSpec g (Mink.energyStrip delta)
         (Mink.energyStrip_isOpen delta).measurableSet hEnergy
     have hNullμ : μ U = 0 := by
-      exact (R.momentum.null_pair hU.measurableSet v).mpr hNullP
+      exact (R.momentum.null_pair hU.measurableSet v).mpr (by rw [hNullP]; rfl)
     have hPositive : 0 < μ U :=
       (Measure.mem_support_iff_forall p).mp hSupp U (hU.mem_nhds hg)
     exact (ne_of_gt hPositive) hNullμ
@@ -114,24 +113,24 @@ theorem massRegion_null_of_energyStrip_null
     {delta : ℝ} (hdelta : 0 < delta)
     (hEnergy : R.momentum.region (Mink.energyStrip delta) = 0) :
     R.momentum.region
-      {p : E4 | 0 < Mink.time p ∧ Mink.m p < delta ^ 2} = 0 := by
+      {p : E4 | 0 < YM.time p ∧ Mink.m p < delta ^ 2} = 0 := by
   have hLow : R.momentum.region (Mink.lowMassCone delta) = 0 :=
     lowMassCone_null_of_energyStrip_null R hSpec hdelta hEnergy
   have hLowμ (v : R.operators.H) :
       (R.momentum.diagonal v) (Mink.lowMassCone delta) = 0 :=
-    (R.momentum.null_pair (Mink.lowMassCone_measurableSet delta) v).mpr hLow
+    (R.momentum.null_pair (Mink.lowMassCone_measurableSet delta) v).mpr (by rw [hLow]; rfl)
   have hForwardμ (v : R.operators.H) :
       (R.momentum.diagonal v) Mink.coneᶜ = 0 :=
-    (R.momentum.null_pair Mink.closed_cone.isOpen_compl.measurableSet v).mpr hForward
+    (R.momentum.null_pair Mink.closed_cone.isOpen_compl.measurableSet v).mpr (by rw [hForward]; rfl)
   have hBorel :
-      MeasurableSet {p : E4 | 0 < Mink.time p ∧ Mink.m p < delta ^ 2} :=
+      MeasurableSet {p : E4 | 0 < YM.time p ∧ Mink.m p < delta ^ 2} :=
     Mink.massRegion_measurableSet delta
   ext1 v
   apply (R.momentum.null_pair hBorel v).mp
-  apply le_antisymm _ (zero_le _)
+  apply le_antisymm _ bot_le
   calc
     (R.momentum.diagonal v)
-        {p : E4 | 0 < Mink.time p ∧ Mink.m p < delta ^ 2}
+        {p : E4 | 0 < YM.time p ∧ Mink.m p < delta ^ 2}
         ≤ (R.momentum.diagonal v)
             (Mink.lowMassCone delta ∪ Mink.coneᶜ) :=
           measure_mono (Mink.massRegion_subset_lowMassCone_union_coneCompl delta)
