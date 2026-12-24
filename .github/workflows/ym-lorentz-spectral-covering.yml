@@ -1,0 +1,75 @@
+name: Yang-Mills Lorentz spectral covering checkpoint
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'LorentzSpectralCovering.lean'
+      - 'LorentzMassGapApplication.lean'
+      - '.github/workflows/ym-lorentz-spectral-covering.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  spectral-covering:
+    name: Compile spectral covering and conditional mass-gap bridge
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Lean toolchain and Mathlib cache
+        uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+          use-github-cache: false
+
+      - name: Restore compiled project cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .lake/build
+          key: ym-build-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lakefile.toml') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ym-build-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lakefile.toml') }}-
+
+      - name: Build upstream construction and verified bridge dependencies
+        run: |
+          set -o pipefail
+          timeout 19000 lake build Bridge Construction 2>&1 | tee ym-lorentz-cover-dependencies.log
+
+      - name: Produce importable Lean objects for both verified Lorentz checkpoints
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/LorentzCovarianceCheckpoint.olean LorentzCovarianceCheckpoint.lean 2>&1 | tee ym-lorentz-cover-covariance.log
+          lake env lean -o .lake/build/lib/lean/LorentzBoostGeometry.olean LorentzBoostGeometry.lean 2>&1 | tee ym-lorentz-cover-geometry.log
+
+      - name: Compile and audit the spectral covering proof
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/LorentzSpectralCovering.olean LorentzSpectralCovering.lean 2>&1 | tee ym-lorentz-covering.log
+
+      - name: Compile and audit the public-view and constructed-hierarchy application
+        run: |
+          set -o pipefail
+          lake env lean LorentzMassGapApplication.lean 2>&1 | tee ym-lorentz-application.log
+
+      - name: Save build cache even on failure
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .lake/build
+          key: ym-build-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lakefile.toml') }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Upload all stage-7 logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ym-lorentz-spectral-covering-logs
+          path: ym-lorentz-*.log
+          if-no-files-found: warn
+          retention-days: 14
