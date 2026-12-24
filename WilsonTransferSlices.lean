@@ -48,13 +48,14 @@ def transferSpaceOf {s : RectangularSides} (x : RectangularSite s) :
 @[simp] theorem transferJoinSite_space {s : RectangularSides}
     (t : TransferTimeIndex s) (x : TransferSpatialSite s)
     (i : SpaceAxis) :
-    (transferJoinSite t x) i.castSucc = x i := rfl
+    (transferJoinSite t x) i.castSucc = x i := by
+  simp [transferJoinSite]
 
 @[simp] theorem transferSpaceOf_join {s : RectangularSides}
     (t : TransferTimeIndex s) (x : TransferSpatialSite s) :
     transferSpaceOf (transferJoinSite t x) = x := by
   funext i
-  rfl
+  exact transferJoinSite_space t x i
 
 /-- A site can be reconstructed exactly from its three spatial coordinates
     and its time coordinate. -/
@@ -63,9 +64,10 @@ theorem transferJoinSite_split {s : RectangularSides}
     transferJoinSite (x timeAxis) (transferSpaceOf x) = x := by
   funext i
   refine Fin.lastCases ?_ ?_ i
-  · rfl
+  · exact transferJoinSite_time (x timeAxis) (transferSpaceOf x)
   · intro j
-    rfl
+    simpa [transferSpaceOf] using
+      (transferJoinSite_space (x timeAxis) (transferSpaceOf x) j)
 
 /-- Advancing along a spatial axis does not change the time coordinate. -/
 theorem transferJoinSite_spatialStep {s : RectangularSides}
@@ -75,9 +77,9 @@ theorem transferJoinSite_spatialStep {s : RectangularSides}
       transferJoinSite t x + Pi.single i.castSucc 1 := by
   funext j
   refine Fin.lastCases ?_ ?_ j
-  · simp [transferJoinSite, Pi.add_apply, Pi.single_apply]
+  · simp [Pi.add_apply, Pi.single_apply, timeAxis]
   · intro k
-    simp [transferJoinSite, Pi.add_apply, Pi.single_apply]
+    simp [Pi.add_apply, Pi.single_apply, timeAxis]
 
 /-- The temporal step occurs along the final, fourth coordinate. -/
 theorem transferJoinSite_timeStep {s : RectangularSides}
@@ -86,9 +88,9 @@ theorem transferJoinSite_timeStep {s : RectangularSides}
       transferJoinSite t x + Pi.single timeAxis 1 := by
   funext j
   refine Fin.lastCases ?_ ?_ j
-  · simp [transferJoinSite, Pi.add_apply, Pi.single_apply]
+  · simp [Pi.add_apply, Pi.single_apply, timeAxis]
   · intro k
-    simp [transferJoinSite, Pi.add_apply, Pi.single_apply]
+    simp [Pi.add_apply, Pi.single_apply, timeAxis]
 
 /-- Extract all spatial-link slices from one four-dimensional gauge field. -/
 def transferSpatialLayers {g : GaugeGroup} {s : RectangularSides}
@@ -121,13 +123,9 @@ theorem transferAssemble_split {g : GaugeGroup} {s : RectangularSides}
   funext e
   rcases e with ⟨x, i⟩
   refine Fin.lastCases ?_ ?_ i
-  · change U (transferJoinSite (x timeAxis) (transferSpaceOf x), timeAxis) =
-        U (x, timeAxis)
-    rw [transferJoinSite_split]
+  · simp [transferAssemble, transferTemporalLayers, transferJoinSite_split]
   · intro j
-    change U (transferJoinSite (x timeAxis) (transferSpaceOf x), j.castSucc) =
-        U (x, j.castSucc)
-    rw [transferJoinSite_split]
+    simp [transferAssemble, transferSpatialLayers, transferJoinSite_split]
 
 /-- Every proposed spatial layer is recovered after assembly. -/
 theorem transferSpatialLayers_assemble {g : GaugeGroup} {s : RectangularSides}
