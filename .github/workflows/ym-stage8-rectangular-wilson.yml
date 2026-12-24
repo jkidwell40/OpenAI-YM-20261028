@@ -1,0 +1,63 @@
+name: Stage 8 - Rectangular Wilson partition checkpoint
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'RectangularWilsonPartition.lean'
+      - '.github/workflows/ym-stage8-rectangular-wilson.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  rectangular:
+    name: Compile rectangular Wilson compatibility lemmas
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Lean toolchain and Mathlib cache
+        uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+          use-github-cache: false
+
+      - name: Restore previous project compilation cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .lake/build
+          key: ym-build-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lakefile.toml') }}-${{ github.run_id }}
+          restore-keys: ym-build-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lakefile.toml') }}-
+
+      - name: Build verified Bridge dependencies
+        run: |
+          set -o pipefail
+          timeout 19000 lake build Bridge 2>&1 | tee ym-stage8-dependencies.log
+
+      - name: Compile rectangular Wilson definitions and audit axioms
+        run: |
+          set -o pipefail
+          lake env lean RectangularWilsonPartition.lean 2>&1 | tee ym-stage8-rectangular.log
+
+      - name: Save partial compilation cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .lake/build
+          key: ym-build-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lakefile.toml') }}-${{ github.run_id }}
+
+      - name: Upload compilation and axiom logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ym-stage8-rectangular-logs
+          path: ym-stage8-*.log
+          if-no-files-found: warn
+          retention-days: 14
