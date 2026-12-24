@@ -1,0 +1,72 @@
+name: Yang-Mills integrated conditional mass-gap audit
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'IntegratedConditionalMassGap.lean'
+      - '.github/workflows/ym-integrated-conditional-mass-gap.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    name: Compile and audit integrated conditional bridge
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Lean toolchain and Mathlib cache
+        uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+          use-github-cache: false
+
+      - name: Restore compiled project cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .lake/build
+          key: ym-build-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lakefile.toml') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ym-build-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lakefile.toml') }}-
+
+      - name: Build verified bridge and upstream construction
+        run: |
+          set -o pipefail
+          timeout 19000 lake build Bridge Construction 2>&1 | tee ym-integrated-dependencies.log
+
+      - name: Build importable conditional energy and Lorentz modules
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/SpectralEnergyBridge.olean SpectralEnergyBridge.lean 2>&1 | tee ym-integrated-energy.log
+          lake env lean -o .lake/build/lib/lean/LorentzCovarianceCheckpoint.olean LorentzCovarianceCheckpoint.lean 2>&1 | tee ym-integrated-covariance.log
+          lake env lean -o .lake/build/lib/lean/LorentzBoostGeometry.olean LorentzBoostGeometry.lean 2>&1 | tee ym-integrated-geometry.log
+          lake env lean -o .lake/build/lib/lean/LorentzSpectralCovering.olean LorentzSpectralCovering.lean 2>&1 | tee ym-integrated-covering.log
+          lake env lean -o .lake/build/lib/lean/LorentzMassGapApplication.olean LorentzMassGapApplication.lean 2>&1 | tee ym-integrated-application.log
+
+      - name: Compile final public-witness theorem and print axioms
+        run: |
+          set -o pipefail
+          lake env lean IntegratedConditionalMassGap.lean 2>&1 | tee ym-integrated-final.log
+
+      - name: Save partial build even if an earlier step failed
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .lake/build
+          key: ym-build-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lakefile.toml') }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Upload verification logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ym-integrated-conditional-mass-gap-logs
+          path: ym-integrated-*.log
+          if-no-files-found: warn
+          retention-days: 14
