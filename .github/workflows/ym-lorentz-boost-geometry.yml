@@ -1,0 +1,63 @@
+name: Yang-Mills Lorentz boost geometry
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'LorentzBoostGeometry.lean'
+      - '.github/workflows/ym-lorentz-boost-geometry.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  geometry:
+    name: Compile Lorentz boost geometry and audit axioms
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Lean toolchain and Mathlib cache
+        uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+          use-github-cache: false
+
+      - name: Restore previous project build cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .lake/build
+          key: ym-build-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lakefile.toml') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ym-build-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lakefile.toml') }}-
+
+      - name: Build only the upstream Lorentz boost dependencies
+        run: |
+          set -o pipefail
+          timeout 19000 lake build YM.Mink.Boost 2>&1 | tee ym-boost-dependencies.log
+
+      - name: Compile new geometric lemmas and print axioms
+        run: |
+          set -o pipefail
+          lake env lean LorentzBoostGeometry.lean 2>&1 | tee ym-boost-geometry.log
+
+      - name: Save project cache on success or failure
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .lake/build
+          key: ym-build-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lakefile.toml') }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ym-lorentz-boost-logs
+          path: ym-boost-*.log
+          if-no-files-found: warn
+          retention-days: 14
