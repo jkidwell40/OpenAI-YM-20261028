@@ -106,18 +106,18 @@ theorem exists_dual_boost_into_energyStrip (p : E4)
       Lorentz.act (Lorentz.dual g) p ∈ energyStrip delta := by
   obtain ⟨e, he⟩ := exists_aligned_ray p
   have htime : 0 ≤ time p := (cone_self p).mp hp |>.1
+  have hPE : ‖spatial p‖ ≤ time p := hp
   have hE : 0 < time p := by
     by_contra hh
     have ht0 : time p = 0 := le_antisymm (le_of_not_gt hh) htime
     have hnorm : ‖spatial p‖ = 0 := by
       apply le_antisymm
-      · simpa [ht0] using hp
+      · simpa only [ht0] using hPE
       · exact norm_nonneg _
     have hs0 : spatial p = 0 := norm_eq_zero.mp hnorm
     apply hp0
     exact ext_by (by simpa using hs0) (by simpa using ht0)
   have hP : 0 ≤ ‖spatial p‖ := norm_nonneg _
-  have hPE : ‖spatial p‖ ≤ time p := hp
   let r : ℝ := Real.log (delta / (time p + ‖spatial p‖))
   let g : Lorentz := Lorentz.dual (e.boost r)
   have hclock : time (Lorentz.act (Lorentz.dual g) p) =
@@ -126,6 +126,7 @@ theorem exists_dual_boost_into_energyStrip (p : E4)
     rw [Lorentz.dual_involution, Ray.boost_at, Ray.newClock, he]
   have hs := log_boost_clock_in_strip (time p) (‖spatial p‖) delta
     hE hP hPE hdelta (by simpa only [m] using hsmall)
+  refine ⟨g, ?_⟩
   change 0 < time (Lorentz.act (Lorentz.dual g) p) ∧
       time (Lorentz.act (Lorentz.dual g) p) < delta
   rw [hclock]
