@@ -1,0 +1,105 @@
+name: Stage 8.5A - Wilson transfer kernel regularity
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'WilsonTransferRegularity.lean'
+      - '.github/workflows/ym-stage85a-wilson-transfer-regularity.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  transfer:
+    name: Compile Wilson kernel bounds, continuity, symmetry and square integrability
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Lean toolchain and Mathlib cache
+        uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+          use-github-cache: false
+
+      - name: Restore upstream compilation cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .lake/build
+          key: ym-build-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lakefile.toml') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ym-build-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lakefile.toml') }}-
+
+      - name: Build verified bridge dependencies
+        run: |
+          set -o pipefail
+          timeout 19000 lake build Bridge 2>&1 | tee ym-stage8-transfer-dependencies.log
+
+      - name: Compile existing verified rectangular extension into importable object
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/RectangularWilsonPartition.olean RectangularWilsonPartition.lean 2>&1 | tee ym-stage8-transfer-rectangular.log
+
+      - name: Compile and audit raw spatial-temporal layer equivalence
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/WilsonTransferSlices.olean WilsonTransferSlices.lean 2>&1 | tee ym-stage8-transfer-slices.log
+
+      - name: Compile and audit Wilson kernel and plaquette correspondence
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/WilsonTransferKernel.olean WilsonTransferKernel.lean 2>&1 | tee ym-stage8-transfer-kernel.log
+
+      - name: Compile and audit local action factorization
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/WilsonTransferAction.olean WilsonTransferAction.lean 2>&1 | tee ym-stage8-transfer-action.log
+
+      - name: Compile and audit exact concrete transfer-energy and periodic raw product
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/WilsonTransferEnergy.olean WilsonTransferEnergy.lean 2>&1 | tee ym-stage8-transfer-energy.log
+
+      - name: Compile and audit exact Haar product reindexing
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/WilsonTransferHaar.olean WilsonTransferHaar.lean 2>&1 | tee ym-stage8-transfer-haar.log
+
+      - name: Compile and audit integrability and periodic cyclic kernel integral
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/WilsonTransferIntegral.olean WilsonTransferIntegral.lean 2>&1 | tee ym-stage8-transfer-integral.log
+
+      - name: Compile and audit Wilson transfer kernel regularity
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/WilsonTransferRegularity.olean WilsonTransferRegularity.lean 2>&1 | tee ym-stage8-transfer-regularity.log
+
+      - name: Reject sorryAx in compiled checkpoint
+        run: |
+          if grep -nE 'sorryAx|declaration uses .sorry.' ym-stage8-transfer-slices.log ym-stage8-transfer-kernel.log ym-stage8-transfer-action.log ym-stage8-transfer-energy.log ym-stage8-transfer-haar.log ym-stage8-transfer-integral.log ym-stage8-transfer-regularity.log; then
+            echo 'Unexpected sorryAx in compiled theorem dependencies'
+            exit 1
+          fi
+
+      - name: Save compilation cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .lake/build
+          key: ym-build-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lakefile.toml') }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Upload source-check and axiom logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ym-stage85a-wilson-transfer-regularity-logs
+          path: ym-stage8-transfer-*.log
+          if-no-files-found: warn
+          retention-days: 14
