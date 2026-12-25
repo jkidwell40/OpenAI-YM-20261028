@@ -1,7 +1,7 @@
 import WilsonTransferIntegral
 
 /-!
-# Stage 8.5A — Concrete Wilson transfer-kernel regularity (Fix 1)
+# Stage 8.5A — Concrete Wilson transfer-kernel regularity (Fix 2)
 
 COMPILATION CANDIDATE. The previous exact cyclic integral is verified.
 This file supplies uniform pointwise bounds, joint continuity/measurability,
@@ -341,7 +341,7 @@ This avoids imposing commutativity, right invariance, or any new hypothesis
 on the Wilson gauge group. -/
 
 private theorem transferRegularity_probability_inv {G : Type*}
-    [Group G] [MeasurableSpace G] [MeasurableMul G] [MeasurableInv G]
+    [Group G] [MeasurableSpace G] [MeasurableMul₂ G] [MeasurableInv G]
     (μ : Measure G) [IsProbabilityMeasure μ] [Measure.IsMulLeftInvariant μ] :
     Measure.IsInvInvariant μ := by
   letI : IsFiniteMeasure μ := inferInstance
@@ -379,6 +379,7 @@ private theorem transferRegularity_probability_inv {G : Type*}
 theorem transferHaar_invInvariant {g : GaugeGroup} (C : WilsonFamily g) :
     Measure.IsInvInvariant C.haar := by
   letI : SecondCountableTopology g.image := transferRegularityGauge_secondCountable g
+  letI : MeasurableMul₂ g.image := inferInstance
   letI : Measure.IsHaarMeasure C.haar := C.invariantHaar
   letI : IsProbabilityMeasure C.haar := C.probability
   exact transferRegularity_probability_inv C.haar
