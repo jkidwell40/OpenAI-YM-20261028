@@ -77,9 +77,21 @@ theorem transferJoinSite_spatialStep {s : RectangularSides}
       transferJoinSite t x + Pi.single i.castSucc 1 := by
   funext j
   refine Fin.lastCases ?_ ?_ j
-  · simp [Pi.add_apply, Pi.single_apply, timeAxis]
+  · change (transferJoinSite t (x + Pi.single i 1)) timeAxis =
+        (transferJoinSite t x + Pi.single i.castSucc 1) timeAxis
+    have h : timeAxis ≠ i.castSucc := (Fin.castSucc_ne_last i).symm
+    simp only [Pi.add_apply, transferJoinSite_time, Pi.single_eq_of_ne h, add_zero]
   · intro k
-    simp [Pi.add_apply, Pi.single_apply, timeAxis]
+    simp only [Pi.add_apply, transferJoinSite_space]
+    by_cases h : k = i
+    · subst k
+      simp only [Pi.single_eq_same]
+    · have h' : k.castSucc ≠ i.castSucc := by
+        intro hki
+        apply h
+        apply Fin.ext
+        exact congrArg Fin.val hki
+      simp only [Pi.single_eq_of_ne h, Pi.single_eq_of_ne h']
 
 /-- The temporal step occurs along the final, fourth coordinate. -/
 theorem transferJoinSite_timeStep {s : RectangularSides}
@@ -88,9 +100,12 @@ theorem transferJoinSite_timeStep {s : RectangularSides}
       transferJoinSite t x + Pi.single timeAxis 1 := by
   funext j
   refine Fin.lastCases ?_ ?_ j
-  · simp [Pi.add_apply, Pi.single_apply, timeAxis]
+  · change (transferJoinSite (t + 1) x) timeAxis =
+        (transferJoinSite t x + Pi.single timeAxis 1) timeAxis
+    simp only [Pi.add_apply, transferJoinSite_time, Pi.single_eq_same]
   · intro k
-    simp [Pi.add_apply, Pi.single_apply, timeAxis]
+    have h : k.castSucc ≠ timeAxis := Fin.castSucc_ne_last k
+    simp only [Pi.add_apply, transferJoinSite_space, Pi.single_eq_of_ne h, add_zero]
 
 /-- Extract all spatial-link slices from one four-dimensional gauge field. -/
 def transferSpatialLayers {g : GaugeGroup} {s : RectangularSides}
@@ -123,7 +138,10 @@ theorem transferAssemble_split {g : GaugeGroup} {s : RectangularSides}
   funext e
   rcases e with ⟨x, i⟩
   refine Fin.lastCases ?_ ?_ i
-  · simp [transferAssemble, transferTemporalLayers, transferJoinSite_split]
+  · change transferAssemble (transferSpatialLayers U) (transferTemporalLayers U)
+        (x, Fin.last 3) = U (x, timeAxis)
+    simp only [transferAssemble, Fin.lastCases_last, transferTemporalLayers,
+      transferJoinSite_split]
   · intro j
     simp [transferAssemble, transferSpatialLayers, transferJoinSite_split]
 
