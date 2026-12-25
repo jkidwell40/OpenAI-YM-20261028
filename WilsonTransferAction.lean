@@ -104,7 +104,8 @@ theorem rectangularStep_time {s : RectangularSides}
     right
     simp only [Pi.add_apply, Pi.single_eq_same]
   · left
-    simp only [Pi.add_apply, Pi.single_eq_of_ne h.symm, add_zero]
+    have h' : timeAxis ≠ i := fun hi => h (Eq.symm hi)
+    simp only [Pi.add_apply, Pi.single_eq_of_ne h', add_zero]
 
 /-- Every plaquette based at time t depends only on links on time layers
     t and t+1 (addition is periodic). This is the finite-range Markov fact. -/
