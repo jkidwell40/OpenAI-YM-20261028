@@ -3,7 +3,7 @@ import WilsonTransferEnergy
 /-!
 # Stage 8.4A: exact Haar product reindexing under link assembly
 
-COMPILATION CANDIDATE. Uses the verified Stage 8.2 link equivalence;
+COMPILATION CANDIDATE, Fix 1. Uses the verified Stage 8.2 link equivalence;
 no gauge fixing, coupling restriction, or new axiom.
 
 The result concerns the ORIGINAL, unweighted Haar product measure used by
@@ -221,6 +221,23 @@ theorem transferLinkProduct_factor {s : RectangularSides}
     _ = ∏ e : RectangularSite s × Axis, f e :=
       (transferLinkIndexEquiv s).prod_comp f
 
+/- Isolate generic typeclass inference from the very large concrete gauge
+   and lattice types. Every probability measure is finite and sigma-finite. -/
+private theorem transferSigmaFinite_of_probability {α : Type*}
+    [MeasurableSpace α] (μ : Measure α) (h : IsProbabilityMeasure μ) :
+    SigmaFinite μ := by
+  letI : IsProbabilityMeasure μ := h
+  letI : IsFiniteMeasure μ := inferInstance
+  exact IsFiniteMeasure.toSigmaFinite μ
+
+private theorem transferSFinite_of_probability {α : Type*}
+    [MeasurableSpace α] (μ : Measure α) (h : IsProbabilityMeasure μ) :
+    SFinite μ := by
+  letI : SigmaFinite μ := transferSigmaFinite_of_probability μ h
+  infer_instance
+
+set_option synthInstance.maxHeartbeats 400000 in
+set_option maxHeartbeats 2000000 in
 /-- The exact Haar product measure is preserved by assembly; no gauge
     quotient or disintegration of the interacting Wilson law is involved. -/
 theorem transferAssemble_measurePreserving {g : GaugeGroup}
@@ -229,18 +246,27 @@ theorem transferAssemble_measurePreserving {g : GaugeGroup}
       (transferLayerPrior C s) (transferRectangularPrior C s) := by
   classical
   letI : IsProbabilityMeasure C.haar := C.probability
-  letI : IsProbabilityMeasure (transferSpatialPrior C s) := by
+  letI hSpatial : IsProbabilityMeasure (transferSpatialPrior C s) := by
     unfold transferSpatialPrior
     infer_instance
-  letI : IsProbabilityMeasure (transferTemporalPrior C s) := by
+  letI hTemporal : IsProbabilityMeasure (transferTemporalPrior C s) := by
     unfold transferTemporalPrior
     infer_instance
   letI : IsProbabilityMeasure (transferAllSpatialPrior C s) := by
     unfold transferAllSpatialPrior
     infer_instance
-  letI : IsProbabilityMeasure (transferAllTemporalPrior C s) := by
+  letI hAllTemporal : IsProbabilityMeasure (transferAllTemporalPrior C s) := by
     unfold transferAllTemporalPrior
     infer_instance
+  -- Supply the exact instances before using the product-measure lemmas.
+  letI : SigmaFinite C.haar :=
+    transferSigmaFinite_of_probability C.haar C.probability
+  letI : SigmaFinite (transferSpatialPrior C s) :=
+    transferSigmaFinite_of_probability (transferSpatialPrior C s) hSpatial
+  letI : SigmaFinite (transferTemporalPrior C s) :=
+    transferSigmaFinite_of_probability (transferTemporalPrior C s) hTemporal
+  letI : SFinite (transferAllTemporalPrior C s) :=
+    transferSFinite_of_probability (transferAllTemporalPrior C s) hAllTemporal
   have hm : Measurable (fun p : TransferLayerPair g s =>
       transferAssemble p.1 p.2) :=
     (transferLayerMeasurableEquiv g s).symm.measurable
@@ -253,8 +279,8 @@ theorem transferAssemble_measurePreserving {g : GaugeGroup}
     MeasurableSet.pi Set.countable_univ (fun i _ => hB i)
   rw [Measure.map_apply hm hbox, transferAssemble_preimage_box]
   rw [transferLayerPrior, Measure.prod_prod]
-  simp only [transferAllSpatialPrior, transferAllTemporalPrior, Measure.pi_pi,
-    transferSpatialPrior, transferTemporalPrior]
+  simp only [transferAllSpatialPrior, transferAllTemporalPrior, Measure.pi_pi]
+  simp only [transferSpatialPrior, transferTemporalPrior, Measure.pi_pi]
   exact transferLinkProduct_factor (fun e => C.haar (B e))
 
 end YangMills
