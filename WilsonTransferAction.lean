@@ -97,14 +97,14 @@ def rectangularLayerAgreement {g : GaugeGroup} {s : RectangularSides}
 /-- Moving one lattice step changes time by either zero or one. -/
 theorem rectangularStep_time {s : RectangularSides}
     (x : RectangularSite s) (i : Axis) :
-    (x + Pi.single i 1) timeAxis = x timeAxis ∨
-      (x + Pi.single i 1) timeAxis = x timeAxis + 1 := by
+    (x + Pi.single i 1 : RectangularSite s) timeAxis = x timeAxis ∨
+      (x + Pi.single i 1 : RectangularSite s) timeAxis = x timeAxis + 1 := by
   by_cases h : i = timeAxis
   · subst i
     right
-    simp [Pi.add_apply, Pi.single_apply]
+    simp only [Pi.add_apply, Pi.single_eq_same]
   · left
-    simp [Pi.add_apply, Pi.single_apply, h]
+    simp only [Pi.add_apply, Pi.single_eq_of_ne h.symm, add_zero]
 
 /-- Every plaquette based at time t depends only on links on time layers
     t and t+1 (addition is periodic). This is the finite-range Markov fact. -/
@@ -169,6 +169,7 @@ end YangMills
 #check @YangMills.rectangularPlaquette_local
 #print axioms YangMills.rectangularWilsonEnergy_timeSlices
 #print axioms YangMills.rectangularBoltzmann_timeProduct
+#print axioms YangMills.rectangularStep_time
 #print axioms YangMills.rectangularPlaquette_local
 #print axioms YangMills.rectangularPlaquetteCost_local
 #print axioms YangMills.rectangularMagneticSlice_local
