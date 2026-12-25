@@ -3,7 +3,7 @@ import WilsonTransferHaar
 /-!
 # Stage 8.4B: the periodic cyclic Wilson kernel integral
 
-COMPILATION CANDIDATE. The exact Stage 8.3 Boltzmann product and Stage 8.4A
+COMPILATION CANDIDATE, Fix 1. The exact Stage 8.3 Boltzmann product and Stage 8.4A
 Haar measure preservation are already verified. This stage proves actual
 integrability, changes variables, applies Fubini, and integrates temporal
 links independently at fixed spatial layers.
@@ -20,7 +20,7 @@ set_option maxHeartbeats 2000000
 noncomputable section
 
 namespace YangMills
-open MeasureTheory
+open MeasureTheory TopologicalSpace
 open scoped BigOperators Matrix.Norms.Frobenius
 
 /-! ## Finite normalized priors -/
@@ -61,6 +61,45 @@ theorem transferAllTemporalPrior_probability {g : GaugeGroup}
     transferTemporalPrior_probability C s
   unfold transferAllTemporalPrior
   infer_instance
+
+private theorem transferSpatialPrior_probability_aux {g : GaugeGroup}
+    (C : WilsonFamily g) (s : RectangularSides) :
+    IsProbabilityMeasure (transferSpatialPrior C s) := by
+  letI : IsProbabilityMeasure C.haar := C.probability
+  unfold transferSpatialPrior
+  infer_instance
+
+private theorem transferAllSpatialPrior_probability_aux {g : GaugeGroup}
+    (C : WilsonFamily g) (s : RectangularSides) :
+    IsProbabilityMeasure (transferAllSpatialPrior C s) := by
+  letI : IsProbabilityMeasure (transferSpatialPrior C s) :=
+    transferSpatialPrior_probability_aux C s
+  unfold transferAllSpatialPrior
+  infer_instance
+
+/-! ## Product Borel measurability
+
+Mathlib's matrix type is a wrapper over a function space. Supply its
+second-countability proof via that function space, and then pass the
+subtype and finite-product instances explicitly. The measurable spaces
+are the existing product spaces; none are replaced or redefined. -/
+private theorem transferGauge_secondCountable (g : GaugeGroup) :
+    SecondCountableTopology g.image := by
+  letI : SecondCountableTopology (Matrix (Fin (g.n + 1)) (Fin (g.n + 1)) ℂ) :=
+    inferInstanceAs (SecondCountableTopology (Fin (g.n + 1) → Fin (g.n + 1) → ℂ))
+  letI : SecondCountableTopology (UnitaryRepresentation g.n) := by
+    change SecondCountableTopology
+      (↥(Matrix.unitaryGroup (Fin (g.n + 1)) ℂ :
+        Set (Matrix (Fin (g.n + 1)) (Fin (g.n + 1)) ℂ)))
+    infer_instance
+  change SecondCountableTopology (↥(g.image : Set (UnitaryRepresentation g.n)))
+  infer_instance
+
+private theorem transferFinitePi_opensMeasurable {ι : Type*} [Fintype ι]
+    (g : GaugeGroup) : OpensMeasurableSpace (ι → g.image) := by
+  letI : Countable ι := inferInstance
+  letI : SecondCountableTopology g.image := transferGauge_secondCountable g
+  exact Pi.opensMeasurableSpace
 
 /-! ## Explicit finiteness of Wilson integrands -/
 
@@ -175,6 +214,8 @@ theorem rectangularBoltzmann_integrable {g : GaugeGroup} (C : WilsonFamily g)
     Integrable (fun U : RectangularConfiguration g s =>
       Real.exp (-(C.beta N p) * rectangularWilsonEnergy U))
       (transferRectangularPrior C s) := by
+  letI : OpensMeasurableSpace (RectangularConfiguration g s) :=
+    transferFinitePi_opensMeasurable (ι := RectangularSite s × Axis) g
   letI : IsFiniteMeasure (transferRectangularPrior C s) :=
     transferIntegralFinite _ (transferRectangularPrior_probability C s)
   exact transferExp_integrable_of_bound (transferRectangularPrior C s) (C.beta N p)
@@ -188,6 +229,8 @@ theorem transferElectricBoltzmann_integrable {g : GaugeGroup} (C : WilsonFamily 
     Integrable (fun H : TransferTemporalLinks g s =>
       Real.exp (-(C.beta N p) * transferElectricEnergy A B H))
       (transferTemporalPrior C s) := by
+  letI : OpensMeasurableSpace (TransferTemporalLinks g s) :=
+    transferFinitePi_opensMeasurable (ι := TransferSpatialSite s) g
   letI : IsFiniteMeasure (transferTemporalPrior C s) :=
     transferIntegralFinite _ (transferTemporalPrior_probability C s)
   exact transferExp_integrable_of_bound (transferTemporalPrior C s) (C.beta N p)
@@ -261,6 +304,8 @@ theorem rectangularWilsonPartition_eq_iteratedRawIntegral {g : GaugeGroup}
           wilsonOneStepRawWeight (C.beta N p) (A t) (A (t + 1)) (H t)
           ∂transferAllTemporalPrior C s)
         ∂transferAllSpatialPrior C s := by
+  letI : SFinite (transferAllSpatialPrior C s) :=
+    transferIntegralSFinite _ (transferAllSpatialPrior_probability_aux C s)
   letI : SFinite (transferAllTemporalPrior C s) :=
     transferIntegralSFinite _ (transferAllTemporalPrior_probability C s)
   rw [rectangularWilsonPartition_eq_layerRawIntegral]
