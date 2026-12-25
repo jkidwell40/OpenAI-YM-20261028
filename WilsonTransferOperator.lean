@@ -1,7 +1,7 @@
 import WilsonTransferRegularity
 
 /-!
-# Stage 8.5B — The concrete complex L² Wilson transfer operator
+# Stage 8.5B — The concrete complex L² Wilson transfer operator (Fix 1)
 
 COMPILATION CANDIDATE. Stage 8.5A was fully verified at commit
 49978b4d6fe09d17c872c629ea039547754c7be1.
@@ -55,7 +55,7 @@ include hμ
 private theorem transferL2_integral_norm_le (f : Lp ℂ 2 μ) :
     (∫ x, ‖f x‖ ∂μ) ≤ ‖f‖ := by
   have h1 : MemLp (fun x => f x) 1 μ :=
-    f.memLp.mono_exponent (by norm_num : (1 : ℝ≥0∞) ≤ 2)
+    (Lp.memLp f).mono_exponent (by norm_num : (1 : ℝ≥0∞) ≤ 2)
   let f1 : Lp ℂ 1 μ := h1.toLp (fun x => f x)
   calc
     (∫ x, ‖f x‖ ∂μ) = ∫ x, ‖f1 x‖ ∂μ := by
@@ -67,9 +67,9 @@ private theorem transferL2_integral_norm_le (f : Lp ℂ 2 μ) :
     _ = (eLpNorm (fun x => f x) 1 μ).toReal := Lp.norm_toLp _ h1
     _ ≤ ‖f‖ := by
       rw [Lp.norm_def]
-      exact ENNReal.toReal_mono (ne_of_lt f.memLp.2)
+      exact ENNReal.toReal_mono (ne_of_lt (Lp.memLp f).2)
         (eLpNorm_le_eLpNorm_of_exponent_le (by norm_num : (1 : ℝ≥0∞) ≤ 2)
-          f.aestronglyMeasurable)
+          (Lp.aestronglyMeasurable f))
 
 /-- The pointwise formula applied to Mathlib's chosen measurable L² representative. -/
 private def transferKernelApply (K : TransferBoundedRealKernel X) (f : Lp ℂ 2 μ)
@@ -80,11 +80,11 @@ private theorem transferKernelSection_integrable (K : TransferBoundedRealKernel 
     (f : Lp ℂ 2 μ) (x : X) :
     Integrable (fun y => (K.eval (x, y) : ℂ) * f y) μ := by
   have hf : Integrable (fun y => f y) μ :=
-    f.memLp.integrable (by norm_num : (1 : ℝ≥0∞) ≤ 2)
+    (Lp.memLp f).integrable (by norm_num : (1 : ℝ≥0∞) ≤ 2)
   have hk : Measurable (fun y : X => (K.eval (x, y) : ℂ)) :=
     (transferBoundedKernel_complex_measurable K).comp (measurable_const.prodMk measurable_id)
   refine (hf.norm.const_mul K.bound).mono'
-    (hk.mul f.stronglyMeasurable.measurable).aestronglyMeasurable ?_
+    (hk.mul (Lp.stronglyMeasurable f).measurable).aestronglyMeasurable ?_
   filter_upwards with y
   rw [norm_mul]
   exact mul_le_mul_of_nonneg_right (transferBoundedKernel_complex_bound K (x, y))
@@ -97,13 +97,13 @@ private theorem transferKernelApply_stronglyMeasurable (K : TransferBoundedRealK
   letI : SFinite μ := inferInstance
   have hm : Measurable (fun q : X × X => (K.eval q : ℂ) * f q.2) :=
     (transferBoundedKernel_complex_measurable K).mul
-      (f.stronglyMeasurable.measurable.comp measurable_snd)
+      ((Lp.stronglyMeasurable f).measurable.comp measurable_snd)
   exact hm.stronglyMeasurable.integral_prod_right'
 
 private theorem transferKernelApply_bound (K : TransferBoundedRealKernel X)
     (f : Lp ℂ 2 μ) (x : X) : ‖transferKernelApply μ K f x‖ ≤ K.bound * ‖f‖ := by
   have hf : Integrable (fun y => f y) μ :=
-    f.memLp.integrable (by norm_num : (1 : ℝ≥0∞) ≤ 2)
+    (Lp.memLp f).integrable (by norm_num : (1 : ℝ≥0∞) ≤ 2)
   unfold transferKernelApply
   calc
     _ ≤ ∫ y, K.bound * ‖f y‖ ∂μ := by
@@ -218,17 +218,17 @@ private def transferKernelPairing (K : TransferBoundedRealKernel X)
 private theorem transferKernelPairing_integrable (K : TransferBoundedRealKernel X)
     (f g : Lp ℂ 2 μ) : Integrable (transferKernelPairing μ K f g) (μ.prod μ) := by
   have hfsq : Integrable (fun x => ‖f x‖^2) μ :=
-    (memLp_two_iff_integrable_sq_norm f.aestronglyMeasurable).mp f.memLp
+    (memLp_two_iff_integrable_sq_norm (Lp.aestronglyMeasurable f)).mp (Lp.memLp f)
   have hgsq : Integrable (fun y => ‖g y‖^2) μ :=
-    (memLp_two_iff_integrable_sq_norm g.aestronglyMeasurable).mp g.memLp
+    (memLp_two_iff_integrable_sq_norm (Lp.aestronglyMeasurable g)).mp (Lp.memLp g)
   have hmajor : Integrable (fun q : X × X =>
       K.bound * (‖f q.1‖^2 + ‖g q.2‖^2)) (μ.prod μ) :=
     ((hfsq.comp_fst μ).add (hgsq.comp_snd μ)).const_mul K.bound
   have hf : Measurable (fun q : X × X => conj (f q.1)) :=
-    Complex.continuous_conj.measurable.comp (f.stronglyMeasurable.measurable.comp measurable_fst)
+    Complex.continuous_conj.measurable.comp ((Lp.stronglyMeasurable f).measurable.comp measurable_fst)
   have hg : Measurable (fun q : X × X => (K.eval q : ℂ) * g q.2) :=
     (transferBoundedKernel_complex_measurable K).mul
-      (g.stronglyMeasurable.measurable.comp measurable_snd)
+      ((Lp.stronglyMeasurable g).measurable.comp measurable_snd)
   have hm : Measurable (transferKernelPairing μ K f g) := hf.mul hg
   refine hmajor.mono' hm.aestronglyMeasurable ?_
   filter_upwards with q
@@ -270,7 +270,7 @@ private theorem transferKernelOperator_symmetric (K : TransferBoundedRealKernel 
       filter_upwards with y
       change g x * conj ((K.eval (x, y) : ℂ) * f y) =
         conj (f y) * ((K.eval (y, x) : ℂ) * g x)
-      rw [RCLike.conj_mul, RCLike.conj_ofReal, hsymm x y]
+      rw [map_mul, Complex.conj_ofReal, hsymm x y]
       ring
     _ = ∫ x, ∫ y, H (x, y) ∂μ ∂μ :=
       (integral_prod_symm H hH).symm.trans (integral_prod H hH)
