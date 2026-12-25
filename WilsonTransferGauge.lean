@@ -125,7 +125,7 @@ theorem transferTemporalPlaquette_ungauged {g : GaugeGroup} {s : RectangularSide
     transferTemporalPlaquette A B H x i =
       transferTemporalPlaquette A (transferGaugeSpatial H B) 1 x i := by
   simp only [transferTemporalPlaquette, transferGaugeSpatial, transferGaugeCoordinates,
-    Pi.one_apply, mul_inv_rev, inv_inv, one_inv, mul_one, one_mul] <;> group
+    Pi.one_apply, mul_inv_rev, inv_inv, inv_one, mul_one, one_mul] <;> group
 
 theorem transferElectricEnergy_ungauged {g : GaugeGroup} {s : RectangularSides}
     (A B : TransferSpatialLinks g s) (H : TransferTemporalLinks g s) :
