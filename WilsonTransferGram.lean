@@ -55,6 +55,7 @@ theorem transferRealGram_power_nonneg {ι κ : Type*} [Fintype ι] [Fintype κ]
       0 ≤ (∑ i, c i)^2 := sq_nonneg _
       _ = ∑ i, ∑ j, c i * c j * (transferRealGram v i j)^0 := by
         simp only [pow_two, pow_zero, mul_one, Finset.sum_mul, Finset.mul_sum]
+        exact Finset.sum_comm
   | succ n ih =>
     have hterm (i j : ι) :
         c i * c j * (transferRealGram v i j)^(n+1) =
