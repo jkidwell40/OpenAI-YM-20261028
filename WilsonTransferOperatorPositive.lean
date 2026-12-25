@@ -123,7 +123,14 @@ theorem transferL2Gram_quadratic_eq_moments {X κ : Type*}
   rw [integral_finsetSum]
   · apply Finset.sum_congr rfl
     intro k _
-    rw [integral_prod_mul, integral_conj]
+    let m : X → ℂ := fun x => (v x k : ℂ) * f x
+    change (∫ q : X × X, conj (m q.1) * m q.2 ∂μ.prod μ) =
+      conj (∫ x, m x ∂μ) * (∫ x, m x ∂μ)
+    calc
+      _ = (∫ x, conj (m x) ∂μ) * (∫ x, m x ∂μ) :=
+        integral_prod_mul (μ := μ) (ν := μ) (fun x : X => conj (m x)) m
+      _ = _ := congrArg (fun z : ℂ => z * (∫ x, m x ∂μ))
+        (integral_conj (μ := μ) (f := m))
   · intro k _
     exact hi k
 
