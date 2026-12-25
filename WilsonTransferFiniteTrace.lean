@@ -117,7 +117,10 @@ theorem transferL2Gram_finiteTrace_le_diagonal {X κ ι : Type*}
     rw [← hw k i]
     let z : ℂ := ⟪w k, e i⟫_ℂ
     change (conj z * z).re = ‖z‖^2
-    rw [RCLike.conj_mul, ← Complex.ofReal_pow, Complex.ofReal_re]
+    have hn := RCLike.norm_sq_eq_def (z := z)
+    change ‖z‖^2 = z.re * z.re + z.im * z.im at hn
+    rw [hn, Complex.mul_re, Complex.conj_re, Complex.conj_im]
+    ring
   have hdiag : (∑ k, ‖w k‖^2) = ∫ x, transferRealGram v x x ∂μ := by
     unfold transferRealGram
     rw [integral_finsetSum]
@@ -205,6 +208,14 @@ theorem wilsonTransferOperator_quadratic_hasSum {g : GaugeGroup}
   simpa only [transferL2KernelQuadratic_realScale, Complex.mul_re, Complex.ofReal_re,
     Complex.ofReal_im, zero_mul, sub_zero, β, μ, a, P] using hre
 
+/- The generic diagonal map is elaborated before specializing it to the
+   large dependent type of spatial link configurations. -/
+private theorem transferFiniteTrace_measurable_diagonal {X : Type*} [MeasurableSpace X]
+    (K : X × X → ℝ) (hK : Measurable K) :
+    Measurable (fun x : X => K (x, x)) := by
+  have hd : Measurable (fun x : X => (x, x)) := measurable_id.prodMk measurable_id
+  exact hK.comp hd
+
 theorem wilsonOneStepKernel_diagonal_integrable {g : GaugeGroup}
     (C : WilsonFamily g) (N p : ℕ) (s : RectangularSides) :
     Integrable (fun A : TransferSpatialLinks g s => wilsonOneStepKernel C N p s A A)
@@ -213,7 +224,10 @@ theorem wilsonOneStepKernel_diagonal_integrable {g : GaugeGroup}
   letI : IsFiniteMeasure (transferSpatialPrior C s) := inferInstance
   let M := Real.exp (|C.beta N p| * transferKernelEnergyBound s)
   have hm : Measurable (fun A : TransferSpatialLinks g s => wilsonOneStepKernel C N p s A A) :=
-    (wilsonOneStepKernel_measurable C N p s).comp (measurable_id.prodMk measurable_id)
+    transferFiniteTrace_measurable_diagonal
+      (fun q : TransferSpatialLinks g s × TransferSpatialLinks g s =>
+        wilsonOneStepKernel C N p s q.1 q.2)
+      (wilsonOneStepKernel_measurable C N p s)
   refine (integrable_const (μ := transferSpatialPrior C s) M).mono' hm.aestronglyMeasurable ?_
   filter_upwards with A
   rw [Real.norm_eq_abs, abs_of_pos (wilsonOneStepKernel_pos C N p s A A)]
@@ -231,11 +245,17 @@ theorem wilsonOneStepKernel_diagonal_hasSum {g : GaugeGroup}
   let β := C.beta N p
   letI : IsProbabilityMeasure (transferSpatialPrior C s) := transferSpatialPrior_probability C s
   letI : IsFiniteMeasure (transferSpatialPrior C s) := inferInstance
+  have hp (n : ℕ) :
+      Measurable (fun A : TransferSpatialLinks g s =>
+        transferWilsonAveragedPower C β n A A) :=
+    transferFiniteTrace_measurable_diagonal
+      (fun q : TransferSpatialLinks g s × TransferSpatialLinks g s =>
+        transferWilsonAveragedPower C β n q.1 q.2)
+      (transferWilsonAveragedPower_measurable C β hβ s n)
   have hm (n : ℕ) :
       Measurable (fun A : TransferSpatialLinks g s =>
         transferWilsonTaylorCoeff g s β n * transferWilsonAveragedPower C β n A A) :=
-    measurable_const.mul
-      ((transferWilsonAveragedPower_measurable C β hβ s n).comp (measurable_id.prodMk measurable_id))
+    measurable_const.mul (hp n)
   have h := transferHasSum_integral_uniformMajorant (transferSpatialPrior C s)
     (fun n A => transferWilsonTaylorCoeff g s β n * transferWilsonAveragedPower C β n A A)
     (fun A => wilsonOneStepKernel C N p s A A)
