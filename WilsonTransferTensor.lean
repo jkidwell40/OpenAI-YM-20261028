@@ -51,8 +51,10 @@ theorem transferWilsonFeature_continuous {g : GaugeGroup} {s : RectangularSides}
     (continuous_apply q.2.2.1).comp
       ((continuous_apply q.2.1).comp (hv.comp (continuous_apply q.1)))
   by_cases h : q.2.2.2 = 0
-  · simpa only [transferWilsonFeature, h, if_true] using Complex.continuous_re.comp hz
-  · simpa only [transferWilsonFeature, h, if_false] using Complex.continuous_im.comp hz
+  · simpa only [transferWilsonFeature, h, if_true, Function.comp_def] using
+      Complex.continuous_re.comp hz
+  · simpa only [transferWilsonFeature, h, if_false, Function.comp_def] using
+      Complex.continuous_im.comp hz
 
 theorem transferWilsonFeature_norm_le_one {g : GaugeGroup} {s : RectangularSides}
     (A : TransferSpatialLinks g s) (q : TransferWilsonFeatureIndex g s) :
@@ -190,14 +192,17 @@ theorem wilsonOneStepRawWeight_identity_hasSum_powers {g : GaugeGroup} {s : Rect
   have hh := h.mul_left
     (Real.exp (-β * (Fintype.card (TransferSpatialSite s × SpaceAxis) : ℝ)) *
       (transferWilsonMagneticFactor β A * transferWilsonMagneticFactor β B))
-  rw [wilsonOneStepRawWeight_identity_factor]
-  convert hh using 1
-  · funext n
+  have heq :
+      (fun n : ℕ => transferWilsonTaylorCoeff g s β n * transferWilsonPowerWeight β n A B) =
+      (fun n : ℕ => (Real.exp (-β * (Fintype.card (TransferSpatialSite s × SpaceAxis) : ℝ)) *
+        (transferWilsonMagneticFactor β A * transferWilsonMagneticFactor β B)) *
+        (t^n / (n.factorial : ℝ))) := by
+    funext n
     dsimp only [t, transferWilsonTaylorCoeff, transferWilsonPowerWeight]
     rw [mul_pow]
     ring
-  · dsimp only [t]
-    ring
+  rw [heq, wilsonOneStepRawWeight_identity_factor]
+  simpa only [t, mul_assoc] using hh
 
 /-! ## Haar averaging of each tensor feature -/
 
@@ -230,10 +235,15 @@ theorem transferWilsonTensorFeature_gauge_integrable {g : GaugeGroup}
   letI : IsProbabilityMeasure (transferTemporalPrior C s) :=
     transferTemporalPrior_probability C s
   letI : IsFiniteMeasure (transferTemporalPrior C s) := inferInstance
+  have hg : Continuous (fun U : TransferTemporalLinks g s =>
+      transferGaugeSpatial U A) := by
+    apply continuous_pi
+    intro p
+    simp only [transferGaugeSpatial_apply]
+    fun_prop
   have hc : Continuous (fun U : TransferTemporalLinks g s =>
       transferWilsonTensorFeature β n (transferGaugeSpatial U A) q) :=
-    (transferWilsonTensorFeature_continuous β n q).comp
-      ((transferGaugeSpatial_continuous (g := g) (s := s)).comp (continuous_id.prodMk continuous_const))
+    (transferWilsonTensorFeature_continuous (g := g) (s := s) β n q).comp hg
   refine (integrable_const (μ := transferTemporalPrior C s) (1 : ℝ)).mono'
     hc.aestronglyMeasurable ?_
   filter_upwards with U
