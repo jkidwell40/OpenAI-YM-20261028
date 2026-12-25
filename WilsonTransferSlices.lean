@@ -78,7 +78,7 @@ theorem transferJoinSite_spatialStep {s : RectangularSides}
   funext j
   refine Fin.lastCases ?_ ?_ j
   · change (transferJoinSite t (x + Pi.single i 1)) timeAxis =
-        (transferJoinSite t x + Pi.single i.castSucc 1) timeAxis
+        (transferJoinSite t x + Pi.single i.castSucc 1 : RectangularSite s) timeAxis
     have h : timeAxis ≠ i.castSucc := (Fin.castSucc_ne_last i).symm
     simp only [Pi.add_apply, transferJoinSite_time, Pi.single_eq_of_ne h, add_zero]
   · intro k
@@ -90,7 +90,7 @@ theorem transferJoinSite_spatialStep {s : RectangularSides}
         intro hki
         apply h
         apply Fin.ext
-        exact congrArg Fin.val hki
+        exact congrArg (fun q : Axis => q.val) hki
       simp only [Pi.single_eq_of_ne h, Pi.single_eq_of_ne h']
 
 /-- The temporal step occurs along the final, fourth coordinate. -/
@@ -101,7 +101,7 @@ theorem transferJoinSite_timeStep {s : RectangularSides}
   funext j
   refine Fin.lastCases ?_ ?_ j
   · change (transferJoinSite (t + 1) x) timeAxis =
-        (transferJoinSite t x + Pi.single timeAxis 1) timeAxis
+        (transferJoinSite t x + Pi.single timeAxis 1 : RectangularSite s) timeAxis
     simp only [Pi.add_apply, transferJoinSite_time, Pi.single_eq_same]
   · intro k
     have h : k.castSucc ≠ timeAxis := Fin.castSucc_ne_last k
