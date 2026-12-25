@@ -1,7 +1,7 @@
 import WilsonTransferIntegral
 
 /-!
-# Stage 8.5A — Concrete Wilson transfer-kernel regularity
+# Stage 8.5A — Concrete Wilson transfer-kernel regularity (Fix 1)
 
 COMPILATION CANDIDATE. The previous exact cyclic integral is verified.
 This file supplies uniform pointwise bounds, joint continuity/measurability,
@@ -21,7 +21,7 @@ noncomputable section
 
 namespace YangMills
 open MeasureTheory TopologicalSpace Filter
-open scoped BigOperators Matrix.Norms.Frobenius Topology
+open scoped BigOperators Matrix.Norms.Frobenius Topology ENNReal
 
 private theorem transferRegularityGauge_secondCountable (g : GaugeGroup) :
     SecondCountableTopology g.image := by
@@ -210,6 +210,7 @@ private theorem transferRegularity_continuous_integral {X H : Type*}
       (fun y => Filter.Eventually.of_forall (hB y))⟩
   · exact Filter.Eventually.of_forall (fun h => (hcont h).continuousAt)
 
+set_option maxHeartbeats 8000000 in
 theorem wilsonOneStepKernel_continuous {g : GaugeGroup}
     (C : WilsonFamily g) (N p : ℕ) (s : RectangularSides) :
     Continuous (fun q : TransferSpatialLinks g s × TransferSpatialLinks g s =>
@@ -221,25 +222,37 @@ theorem wilsonOneStepKernel_continuous {g : GaugeGroup}
   letI : IsProbabilityMeasure (transferTemporalPrior C s) :=
     transferTemporalPrior_probability C s
   letI : IsFiniteMeasure (transferTemporalPrior C s) := inferInstance
+  -- Fix 1: fully determine both source types before applying the generic theorem.
+  let F : (TransferSpatialLinks g s × TransferSpatialLinks g s) →
+      TransferTemporalLinks g s → ℝ :=
+    fun q H => wilsonOneStepRawWeight (C.beta N p) q.1 q.2 H
+  have hsec : ∀ q, AEStronglyMeasurable (F q) (transferTemporalPrior C s) := by
+    intro q
+    exact (wilsonOneStepRawWeight_integrable C N p s q.1 q.2).aestronglyMeasurable
+  have hbound : ∃ B : ℝ, ∀ q H, ‖F q H‖ ≤ B := by
+    refine ⟨Real.exp (|C.beta N p| * transferKernelEnergyBound s), ?_⟩
+    intro q H
+    change ‖wilsonOneStepRawWeight (C.beta N p) q.1 q.2 H‖ ≤ _
+    have hb := wilsonOneStepRawWeight_bounds (C.beta N p) q.1 q.2 H
+    have hp : 0 ≤ wilsonOneStepRawWeight (C.beta N p) q.1 q.2 H :=
+      (Real.exp_pos _).le.trans hb.1
+    rw [Real.norm_eq_abs, abs_of_nonneg hp]
+    exact hb.2
+  have hcont : ∀ H, Continuous (fun q => F q H) := by
+    intro H
+    exact wilsonOneStepRawWeight_continuous_AB (C.beta N p) H
+  have hIntegral : Continuous (fun q => ∫ H, F q H ∂transferTemporalPrior C s) :=
+    transferRegularity_continuous_integral
+      (X := TransferSpatialLinks g s × TransferSpatialLinks g s)
+      (H := TransferTemporalLinks g s)
+      (transferTemporalPrior C s) F hsec hbound hcont
   have hEq : (fun q : TransferSpatialLinks g s × TransferSpatialLinks g s =>
       wilsonOneStepKernel C N p s q.1 q.2) =
-      (fun q => ∫ H, wilsonOneStepRawWeight (C.beta N p) q.1 q.2 H
-        ∂transferTemporalPrior C s) := by
+      (fun q => ∫ H, F q H ∂transferTemporalPrior C s) := by
     funext q
     exact wilsonOneStepKernel_eq_rawIntegral C N p s q.1 q.2
   rw [hEq]
-  refine transferRegularity_continuous_integral (transferTemporalPrior C s)
-    (fun q H => wilsonOneStepRawWeight (C.beta N p) q.1 q.2 H) ?_ ?_ ?_
-  · intro q
-    exact (wilsonOneStepRawWeight_integrable C N p s q.1 q.2).aestronglyMeasurable
-  · refine ⟨Real.exp (|C.beta N p| * transferKernelEnergyBound s), ?_⟩
-    intro q H
-    rw [Real.norm_eq_abs, abs_of_nonneg
-      (le_trans (Real.exp_pos _).le
-        (wilsonOneStepRawWeight_bounds (C.beta N p) q.1 q.2 H).1)]
-    exact (wilsonOneStepRawWeight_bounds (C.beta N p) q.1 q.2 H).2
-  · intro H
-    exact wilsonOneStepRawWeight_continuous_AB (C.beta N p) H
+  exact hIntegral
 
 theorem wilsonOneStepKernel_measurable {g : GaugeGroup}
     (C : WilsonFamily g) (N p : ℕ) (s : RectangularSides) :
@@ -269,7 +282,7 @@ theorem wilsonOneStepKernel_square_integrable {g : GaugeGroup}
   have hm := wilsonOneStepKernel_measurable C N p s
   have hsq : Measurable (fun q : TransferSpatialLinks g s × TransferSpatialLinks g s =>
       (wilsonOneStepKernel C N p s q.1 q.2)^2) := by
-    simpa only [pow_two] using hm.mul hm
+    exact hm.pow_const (2 : ℕ)
   refine (integrable_const (μ := (transferSpatialPrior C s).prod
     (transferSpatialPrior C s)) (M^2)).mono' hsq.aestronglyMeasurable ?_
   filter_upwards with q
@@ -321,23 +334,54 @@ theorem wilsonOneStepRawWeight_reverse {g : GaugeGroup} {s : RectangularSides}
   unfold wilsonOneStepRawWeight
   rw [transferElectricEnergy_reverse, add_comm (transferMagneticEnergy B) (transferMagneticEnergy A)]
 
-private theorem transferRegularityGauge_locallyCompact (g : GaugeGroup) :
-    LocallyCompactSpace g.image := by
-  letI : LocallyCompactSpace (Matrix (Fin (g.n + 1)) (Fin (g.n + 1)) ℂ) :=
-    inferInstanceAs (LocallyCompactSpace (Fin (g.n + 1) → Fin (g.n + 1) → ℂ))
-  have hu : IsClosed (Matrix.unitaryGroup (Fin (g.n + 1)) ℂ :
-      Set (Matrix (Fin (g.n + 1)) (Fin (g.n + 1)) ℂ)) := isClosed_unitary
-  letI : LocallyCompactSpace (UnitaryRepresentation g.n) := hu.locallyCompactSpace
-  exact g.imageClosed.locallyCompactSpace
+/-! The available Mathlib Haar inversion instance in Unique.lean has a
+commutative-group hypothesis. Instead prove inversion for a normalized
+left-invariant measure on any measurable group directly by Tonelli.
+This avoids imposing commutativity, right invariance, or any new hypothesis
+on the Wilson gauge group. -/
+
+private theorem transferRegularity_probability_inv {G : Type*}
+    [Group G] [MeasurableSpace G] [MeasurableMul G] [MeasurableInv G]
+    (μ : Measure G) [IsProbabilityMeasure μ] [Measure.IsMulLeftInvariant μ] :
+    Measure.IsInvInvariant μ := by
+  letI : IsFiniteMeasure μ := inferInstance
+  letI : SigmaFinite μ := IsFiniteMeasure.toSigmaFinite μ
+  letI : SFinite μ := inferInstance
+  constructor
+  change Measure.map (fun x : G => x⁻¹) μ = μ
+  apply Measure.ext_of_lintegral
+  intro f hf
+  rw [lintegral_map hf measurable_inv]
+  have hmeas : Measurable (fun q : G × G => f (q.1⁻¹ * q.2)) :=
+    hf.comp (measurable_fst.inv.mul measurable_snd)
+  have hrow (x : G) :
+      (∫⁻ y, f (x⁻¹ * y) ∂μ) = ∫⁻ y, f y ∂μ :=
+    lintegral_mul_left_eq_self (μ := μ) f x⁻¹
+  have hcol (y : G) :
+      (∫⁻ x, f (x⁻¹ * y) ∂μ) = ∫⁻ x, f x⁻¹ ∂μ := by
+    calc
+      _ = ∫⁻ z, f ((y * z)⁻¹ * y) ∂μ :=
+        (lintegral_mul_left_eq_self (μ := μ) (fun x => f (x⁻¹ * y)) y).symm
+      _ = _ := by simp [mul_inv_rev, mul_assoc]
+  have hswap :
+      (∫⁻ x, ∫⁻ y, f (x⁻¹ * y) ∂μ ∂μ) =
+        ∫⁻ y, ∫⁻ x, f (x⁻¹ * y) ∂μ ∂μ :=
+    lintegral_lintegral_swap (μ := μ) (ν := μ)
+      (f := fun x y => f (x⁻¹ * y)) hmeas.aemeasurable
+  calc
+    (∫⁻ x, f x⁻¹ ∂μ) =
+        ∫⁻ y, ∫⁻ x, f (x⁻¹ * y) ∂μ ∂μ := by
+      simp only [hcol, lintegral_const, measure_univ, mul_one]
+    _ = ∫⁻ x, ∫⁻ y, f (x⁻¹ * y) ∂μ ∂μ := hswap.symm
+    _ = ∫⁻ y, f y ∂μ := by
+      simp only [hrow, lintegral_const, measure_univ, mul_one]
 
 theorem transferHaar_invInvariant {g : GaugeGroup} (C : WilsonFamily g) :
     Measure.IsInvInvariant C.haar := by
-  letI : LocallyCompactSpace g.image := transferRegularityGauge_locallyCompact g
   letI : SecondCountableTopology g.image := transferRegularityGauge_secondCountable g
   letI : Measure.IsHaarMeasure C.haar := C.invariantHaar
   letI : IsProbabilityMeasure C.haar := C.probability
-  letI : Measure.Regular C.haar := inferInstance
-  exact Measure.IsHaarMeasure.isInvInvariant_of_regular
+  exact transferRegularity_probability_inv C.haar
 
 theorem transferTemporalPrior_inv_measurePreserving {g : GaugeGroup}
     (C : WilsonFamily g) (s : RectangularSides) :
