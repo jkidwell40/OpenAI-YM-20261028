@@ -203,7 +203,7 @@ theorem continuumPositiveLaplace_strip_zero {X : Type*} [MeasurableSpace X]
 
 theorem continuumTime_continuous : Continuous time := by
   unfold time
-  exact PiLp.continuous_apply _ _
+  fun_prop
 
 theorem continuumProjection_apply_zero_of_measure_zero {H : HilbertSpace} (P : EnergyMomentumMeasure H)
     (s : Set Spacetime) (hs : MeasurableSet s) (v : H.carrier)
@@ -221,8 +221,8 @@ theorem continuumProjection_apply_zero_of_measure_zero {H : HilbertSpace} (P : E
 theorem continuumDiagonal_zero_of_projection_zero {H : HilbertSpace}
     (P : EnergyMomentumMeasure H) (s : Set Spacetime) (hs : MeasurableSet s)
     (hp : P.projection s = 0) (v : H.carrier) : P.diagonal v s = 0 := by
-  have h := P.diagonalIdentity hs v
-  rw [hp, ContinuousLinearMap.zero_apply, inner_zero] at h
+  have h : ((P.diagonal v).real s : ℂ) = 0 := by
+    simpa [hp] using P.diagonalIdentity hs v
   have hreal : (P.diagonal v).real s = 0 := by exact_mod_cast h
   exact (measureReal_eq_zero_iff (measure_ne_top _ _)).mp hreal
 
@@ -389,7 +389,7 @@ theorem continuumMassGap_of_energyGap {H : HilbertSpace} {L : FieldLabels}
     exact hEach
   have hZero : μ (forwardConeᶜ ∪ ⋃ n, U n) = 0 :=
     measure_union_null hOff hAll
-  exact le_antisymm ((measure_mono hIncl).trans_eq hZero) (zero_le _)
+  exact le_antisymm ((measure_mono hIncl).trans_eq hZero) zero_le
 
 /-- Conditional continuum invariant mass gap for the SAME public theory.
 The seed, realization, covariance and cover remain explicit hypotheses. -/
