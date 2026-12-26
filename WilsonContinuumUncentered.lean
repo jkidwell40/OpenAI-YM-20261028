@@ -103,19 +103,19 @@ theorem transferUncenteredDiagonal_anchoredSub_le {H ι : Type*}
 /-- The normalized operator really is the Wilson L2 transfer
 operator divided by the largest eigenvalue. -/
 def wilsonNormalizedTransfer {g : GaugeGroup} (C : WilsonFamily g)
-    (N p : ℕ) (λ₀ : ℝ) :
+    (N p : ℕ) (leading : ℝ) :
     WilsonTransferL2 C (cubeSides (C.period p * C.denominator N)) →L[ℂ]
       WilsonTransferL2 C (cubeSides (C.period p * C.denominator N)) :=
-  ((λ₀⁻¹ : ℝ) : ℂ) •
+  ((leading⁻¹ : ℝ) : ℂ) •
     wilsonTransferOperator C N p (cubeSides (C.period p * C.denominator N))
 
 theorem wilsonNormalizedTransfer_eigen {g : GaugeGroup} (C : WilsonFamily g)
-    (N p : ℕ) (λ₀ λ : ℝ)
+    (N p : ℕ) (leading ev : ℝ)
     (v : WilsonTransferL2 C (cubeSides (C.period p * C.denominator N)))
     (h : wilsonTransferOperator C N p (cubeSides (C.period p * C.denominator N))
-      v = (λ : ℂ) • v) :
-    wilsonNormalizedTransfer C N p λ₀ v = ((λ/λ₀ : ℝ) : ℂ) • v := by
-  have hscalar : λ₀⁻¹ * λ = λ / λ₀ := by
+      v = (ev : ℂ) • v) :
+    wilsonNormalizedTransfer C N p leading v = ((ev/leading : ℝ) : ℂ) • v := by
+  have hscalar : leading⁻¹ * ev = ev / leading := by
     rw [div_eq_mul_inv, mul_comm]
   unfold wilsonNormalizedTransfer
   rw [ContinuousLinearMap.smul_apply, h, smul_smul, ← Complex.ofReal_mul, hscalar]
@@ -126,15 +126,15 @@ def WilsonUncenteredTriple {g : GaugeGroup} (C : WilsonFamily g)
     (N p a n d : ℕ) (A X Y : ℝ) : Prop :=
   ∃ (ι : Type) (b : HilbertBasis ι ℂ
       (WilsonTransferL2 C (cubeSides (C.period p * C.denominator N))))
-    (λ : ι → ℝ) (i : ι)
+    (ev : ι → ℝ) (i : ι)
     (v : WilsonTransferL2 C (cubeSides (C.period p * C.denominator N))),
-    (∀ j, 0 ≤ λ j) ∧
+    (∀ j, 0 ≤ ev j) ∧
     (∀ j, wilsonTransferOperator C N p (cubeSides (C.period p * C.denominator N))
-      (b j) = (λ j : ℂ) • b j) ∧
-    0 < λ i ∧ (∀ j, λ j ≤ λ i) ∧
-    A = transferUncenteredDiagonal (wilsonNormalizedTransfer C N p (λ i)) v a ∧
-    X = transferUncenteredDiagonal (wilsonNormalizedTransfer C N p (λ i)) v (a+n) ∧
-    Y = transferUncenteredDiagonal (wilsonNormalizedTransfer C N p (λ i)) v (a+n+d)
+      (b j) = (ev j : ℂ) • b j) ∧
+    0 < ev i ∧ (∀ j, ev j ≤ ev i) ∧
+    A = transferUncenteredDiagonal (wilsonNormalizedTransfer C N p (ev i)) v a ∧
+    X = transferUncenteredDiagonal (wilsonNormalizedTransfer C N p (ev i)) v (a+n) ∧
+    Y = transferUncenteredDiagonal (wilsonNormalizedTransfer C N p (ev i)) v (a+n+d)
 
 /-- Such a triple always exists for a specified actual lattice vector
 when the coupling is nonnegative. The approximation problem, not
@@ -142,14 +142,14 @@ the existence of the spectral basis, is the remaining issue. -/
 theorem wilsonUncenteredTriple_exists {g : GaugeGroup} (C : WilsonFamily g)
     (N p a n d : ℕ) (hβ : 0 ≤ C.beta N p)
     (v : WilsonTransferL2 C (cubeSides (C.period p * C.denominator N))) :
-    ∃ λ₀ : ℝ, 0 < λ₀ ∧ WilsonUncenteredTriple C N p a n d
-      (transferUncenteredDiagonal (wilsonNormalizedTransfer C N p λ₀) v a)
-      (transferUncenteredDiagonal (wilsonNormalizedTransfer C N p λ₀) v (a+n))
-      (transferUncenteredDiagonal (wilsonNormalizedTransfer C N p λ₀) v (a+n+d)) := by
-  obtain ⟨ι,b,λ,i,hn,he,hi,hmax⟩ :=
+    ∃ leading : ℝ, 0 < leading ∧ WilsonUncenteredTriple C N p a n d
+      (transferUncenteredDiagonal (wilsonNormalizedTransfer C N p leading) v a)
+      (transferUncenteredDiagonal (wilsonNormalizedTransfer C N p leading) v (a+n))
+      (transferUncenteredDiagonal (wilsonNormalizedTransfer C N p leading) v (a+n+d)) := by
+  obtain ⟨ι,b,ev,i,hn,he,hi,hmax⟩ :=
     wilsonTransferOperator_leadingEigenbasis_exists C N p
       (cubeSides (C.period p * C.denominator N)) hβ
-  exact ⟨λ i,hi,ι,b,λ,i,v,hn,he,hi,hmax,rfl,rfl,rfl⟩
+  exact ⟨ev i,hi,ι,b,ev,i,v,hn,he,hi,hmax,rfl,rfl,rfl⟩
 
 /-- The verified Wilson defect estimate supplies the decay for the
 anchored uncentered differences, at the actual public mesh. -/
@@ -160,7 +160,7 @@ theorem wilsonUncenteredTriple_sub_le {g : GaugeGroup}
       transferPhysicalDefectThreshold m ((C.period p).val : ℝ))
     (hSample : WilsonUncenteredTriple C N p a n d A X Y) :
     X - Y ≤ A * Real.exp (-m * ((n : ℝ) * C.mesh N)) := by
-  obtain ⟨ι,b,λ,i,v,hn,he,hi,hmax,hA,hX,hY⟩ := hSample
+  obtain ⟨ι,b,ev,i,v,hn,he,hi,hmax,hA,hX,hY⟩ := hSample
   let l : ℕ+ := C.period p * C.denominator N
   have hD' : wilsonDefect C N p l ≤
       transferPhysicalDefectThreshold m ((l.val : ℝ) * C.mesh N) := by
@@ -169,18 +169,18 @@ theorem wilsonUncenteredTriple_sub_le {g : GaugeGroup}
     rw [wilsonTransferPublicSide_mul_mesh C N p]
     exact hD
   have hpow := wilsonTransferOperator_logDefect_bound C N p (cubeSides l) hβ
-    b λ hn he i hi hmax l.val l.pos (wilsonDefect C N p l)
+    b ev hn he i hi hmax l.val l.pos (wilsonDefect C N p l)
     (wilsonDefect_ge_traceLog_of_beta_nonneg C N p l hβ)
-  let r : ι → ℝ := fun j => λ j / λ i
+  let r : ι → ℝ := fun j => ev j / ev i
   have hdec (j : ι) (hj : j ≠ i) : (r j)^n ≤
       Real.exp (-m * ((n : ℝ) * C.mesh N)) :=
     transferRatio_pow_le_physical_exp (r j) m (C.mesh N)
       (div_nonneg (hn j) hi.le)
       (transferRatio_le_exp_of_physicalDefect l (r j) (wilsonDefect C N p l)
         m (C.mesh N) (hpow j hj) hD') n
-  have hnorm (j : ι) : wilsonNormalizedTransfer C N p (λ i) (b j) =
+  have hnorm (j : ι) : wilsonNormalizedTransfer C N p (ev i) (b j) =
       (r j : ℂ) • b j :=
-    wilsonNormalizedTransfer_eigen C N p (λ i) (λ j) (b j) (he j)
+    wilsonNormalizedTransfer_eigen C N p (ev i) (ev j) (b j) (he j)
   have hri : r i = 1 := div_self hi.ne'
   rw [hA,hX,hY]
   exact transferUncenteredDiagonal_anchoredSub_le _ b r hnorm
@@ -242,7 +242,7 @@ theorem continuumUncenteredLaplace_nonneg {X : Type*} [MeasurableSpace X]
   by_cases hx : x ∈ {x | 0 < E x}
   · rw [Set.indicator_of_mem hx]
     exact (Real.exp_pos _).le
-  · rw [Set.indicator_of_notMem hx]
+  · simp only [Set.indicator_of_notMem hx, Pi.zero_apply, le_refl]
 
 /-- Positive-energy diagonals tend to zero along any nonnegative
 sequence of times tending to infinity. This is dominated convergence,
@@ -279,7 +279,7 @@ theorem continuumPositiveLaplace_tendsto_zero {X : Type*} [MeasurableSpace X]
           filter_upwards [hlim.eventually (eventually_ge_atTop (-b / E x))] with k hk
           have hmul := (div_le_iff₀ hp).mp hk
           linarith only [hmul]
-        simpa only [f, Set.indicator_of_mem hx] using
+        simpa only [f, Set.indicator_of_mem hx, Function.comp_apply] using
           Real.tendsto_exp_atBot.comp hlin
       · simp only [f, Set.indicator_of_notMem hx]
         exact tendsto_const_nhds
