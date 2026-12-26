@@ -242,8 +242,10 @@ theorem transferThermalBasisNumerator_compare {H I : Type*}
   let F : I → ℝ := fun i => transferUncenteredDiagonal P (B (b i)) n
   have hR (i : I) : HasSum (W i) (R i) := by
     have h := transferUncenteredDiagonal_hasSum P b r he (B (b i)) 0
+    have hself : (inner ℂ (B (b i)) (B (b i))).re = ‖B (b i)‖^2 :=
+      (InnerProductSpace.norm_sq_eq_re_inner (𝕜 := ℂ) (B (b i))).symm
     simpa only [W, R, pow_zero, mul_one, transferUncenteredDiagonal,
-      one_apply_eq_self, ← InnerProductSpace.norm_sq_eq_re_inner] using h
+      one_apply_eq_self, hself] using h
   have hQ (j : I) : HasSum (fun i => W i j) (Q j) := by
     simpa only [W, Q, ← B.adjoint_inner_left] using
       transferHilbertBasis_hasSum_inner_norm_sq b (B.adjoint (b j))
