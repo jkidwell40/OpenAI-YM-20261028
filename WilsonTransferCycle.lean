@@ -3,7 +3,7 @@ import Mathlib.Algebra.BigOperators.Fin
 import Mathlib.MeasureTheory.Constructions.Pi
 
 /-!
-# Stage 8.6D — The actual periodic partition function is the chain diagonal
+# Stage 8.6D — The actual periodic partition function is the chain diagonal (Fix 1)
 
 COMPILATION CANDIDATE. Stage 8.6C was verified at commit
 093a41f5843d3a1e8abb810ff2c0ab9d0217d140 (210 cumulative axiom reports).
@@ -16,6 +16,10 @@ cyclic product on Fin, then reindex the actual ZMod time coordinate
 by its ring equivalence with Fin, preserving the product Haar measure.
 Finally specialize to rectangularWilsonPartition without changing
 the coupling or the lattice, using the verified cyclic kernel integral.
+
+Fix 1 addresses the two elaboration errors at commit
+61bed5a51cbd31e21f0a6a3063eba623240622fc: explicit Fin.castSucc_zero
+and the explicit constant family of the coordinate equivalence.
 
 This is the geometric side of the trace-of-powers identity, not yet
 a theorem about the trace of the operator powers themselves.
@@ -171,7 +175,7 @@ theorem transferFinitePathWeight_eq_edges {X : Type*} (K : X × X → ℝ) (n : 
       transferFinitePathWeight K n (v ((0 : Fin (n+1)).succ)) B (fun i => v i.succ.succ) = _
     rw [ih (fun i : Fin (n+1) => v i.succ) B]
     rw [Fin.prod_univ_succ]
-    simp only [Fin.castSucc_succ, Fin.succ_last, mul_assoc]
+    simp only [Fin.castSucc_zero, Fin.castSucc_succ, Fin.succ_last, mul_assoc]
 
 theorem transferFin_castSucc_add_one (n : ℕ) (i : Fin n) :
     i.castSucc + 1 = i.succ := by
@@ -244,8 +248,10 @@ theorem transfer_cycleZMod_eq_cycleFin {X : Type*} [MeasurableSpace X]
       symm
       apply Fintype.prod_equiv e
       intro i
-      have hv (j : Fin (n+1)) : E v (e j) = v j :=
-        MeasurableEquiv.piCongrLeft_apply_apply e v j
+      have hv (j : Fin (n+1)) : E v (e j) = v j := by
+        change MeasurableEquiv.piCongrLeft (fun _ : ZMod (n+1) => X) e v (e j) = v j
+        exact MeasurableEquiv.piCongrLeft_apply_apply
+          (β := fun _ : ZMod (n+1) => X) e v j
       rw [← hadd i, hv i, hv (i+1)]
 
 theorem transfer_cycleZMod_eq_chainDiagonal {X : Type*} [MeasurableSpace X]
