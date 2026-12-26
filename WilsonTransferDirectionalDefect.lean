@@ -46,14 +46,23 @@ theorem transferExcitedSquare_le {ι : Type*} (x : ι → ℝ) (S Q : ℝ)
   let y : ι → ℝ := fun j => if j = i then 0 else x j
   have hyn (j : ι) : 0 ≤ y j := by
     by_cases h : j = i <;> simp [y, h, hn j]
+  have hsingle : HasSum (fun j : ι => if j = i then x i else 0) (x i) := by
+    simpa [eq_comm] using (hasSum_ite_eq i (x i))
+  have hsingle2 : HasSum (fun j : ι => if j = i then x i ^ 2 else 0) (x i ^ 2) := by
+    simpa [eq_comm] using (hasSum_ite_eq i (x i ^ 2))
+  have hfun : y = (fun j : ι => x j - (if j = i then x i else 0)) := by
+    funext j
+    by_cases h : j = i <;> simp [y, h]
+  have hfun2 : (fun j : ι => y j ^ 2) =
+      (fun j : ι => x j ^ 2 - (if j = i then x i ^ 2 else 0)) := by
+    funext j
+    by_cases h : j = i <;> simp [y, h]
   have hY : HasSum y (S - x i) := by
-    refine (hx.sub (hasSum_ite_eq i (x i))).congr ?_
-    intro j
-    by_cases h : j = i <;> simp [y, h]
+    rw [hfun]
+    exact hx.sub hsingle
   have hY2 : HasSum (fun j => y j ^ 2) (Q - x i ^ 2) := by
-    refine (hy.sub (hasSum_ite_eq i (x i ^ 2))).congr ?_
-    intro j
-    by_cases h : j = i <;> simp [y, h]
+    rw [hfun2]
+    exact hy.sub hsingle2
   have hle : Q - x i ^ 2 ≤ (S - x i) * (S - x i) := by
     apply hasSum_le _ hY2 (hY.mul_left (S - x i))
     intro j
