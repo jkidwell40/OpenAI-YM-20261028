@@ -184,8 +184,8 @@ jobs:
           python3 - <<'PY' | tee ym-stage8-transfer-axiom-audit.log
           import pathlib, re
           expected = {
-              "rectangular": 5, "slices": 7, "kernel": 3, "action": 7,
-              "energy": 12, "haar": 7, "integral": 18, "regularity": 18,
+              "rectangular": 6, "slices": 7, "kernel": 3, "action": 7,
+              "energy": 14, "haar": 7, "integral": 18, "regularity": 18,
               "operator": 7, "gauge": 20, "gram": 13, "tensor": 26, "kernel-positive": 11, "operator-positive": 16, "finite-trace": 14, "basis-trace": 9, "powers": 17, "cycle": 13, "power-trace": 15, "partition-trace": 9, "compact": 10, "spectrum": 10, "trace-ratio": 11, "temporal-doubling": 14,
           }
           allowed = {"propext", "Classical.choice", "Quot.sound"}
