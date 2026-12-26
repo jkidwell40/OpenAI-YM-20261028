@@ -267,7 +267,7 @@ theorem wilsonTransferOperator_productTrace_hasSum_features {g : GaugeGroup}
     HasSum (fun i => (⟪b i, wilsonTransferOperator C N p s (S (b i))⟫_ℂ).re)
       (∑' n, transferWilsonMixedTraceTerm C N p s hβ S n) := by
   have hOne : IsSelfAdjoint (1 : WilsonTransferL2 C s →L[ℂ] WilsonTransferL2 C s) :=
-    IsSelfAdjoint.one
+    IsSelfAdjoint.one (WilsonTransferL2 C s →L[ℂ] WilsonTransferL2 C s)
   have hR : IsSelfAdjoint (1 + S) := IsSelfAdjoint.add hOne hS
   have hL : IsSelfAdjoint (1 - S) := IsSelfAdjoint.sub hOne hS
   have hp := wilsonTransferOperator_conjugatedTrace_hasSum C N p s hβ (1+S) hR b
