@@ -67,14 +67,14 @@ theorem transferTrace_featureMoment_eq_swappedIntegral {X : Type*} [MeasurableSp
           (mul_nonneg (norm_nonneg _) (norm_nonneg _)) zero_le_one
       _ = M := by ring
   have hc : ⟪transferRealFeatureL2 μ v hv hb, u⟫_ℂ =
-      ((∫ q : X × X, F q ∂μ.prod μ) : ℂ) := by
+      Complex.ofReal (∫ q : X × X, F q ∂μ.prod μ) := by
     rw [transferRealFeatureL2_inner_eq_moment, integral_prod F hi,
       ← integral_complex_ofReal]
     apply integral_congr_ae
     filter_upwards [hu] with x hx
     rw [hx]
     have hy : (∫ y, (L (x,y) : ℂ) * transferRealFeatureL2 μ v hv hb y ∂μ) =
-        ((∫ y, L (x,y) * v y ∂μ) : ℂ) := by
+        Complex.ofReal (∫ y, L (x,y) * v y ∂μ) := by
       rw [← integral_complex_ofReal]
       apply integral_congr_ae
       filter_upwards [transferRealFeatureL2_ae μ v hv hb] with y hy
@@ -224,6 +224,7 @@ theorem transferWilsonMixedTraceTerm_power_hasSum_chainDiagonal {g : GaugeGroup}
   have hi : Integrable (fun q => L q * K q) (μ.prod μ) := by
     apply transferTrace_bounded_integrable (μ.prod μ) _ (hL.mul hK) (M * E)
     intro q
+    change ‖L q * K q‖ ≤ M * E
     rw [norm_mul]
     exact mul_le_mul (hLb q) (hKb q) (norm_nonneg _) hM
   have hdiag : (∫ q, L q * K q ∂μ.prod μ) =
