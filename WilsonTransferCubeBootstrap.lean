@@ -278,18 +278,18 @@ theorem transferDefectGridSides_double2 (l : ℕ+) (i j k m : ℕ) :
       (transferDefectGridSides l i j (k+1) m) (0 : Axis)
     simp only [transferAxisDouble, transferDefectGridSides,
       if_neg (by decide : (0 : Axis) ≠ 2),
-      if_pos (rfl : (0 : Axis) = 0),
+      if_true,
       if_neg (by decide : (0 : Axis) ≠ 1), pow_succ', mul_assoc]
   · change (transferAxisDouble (transferDefectGridSides l i j k m) 2) (1 : Axis) =
       (transferDefectGridSides l i j (k+1) m) (1 : Axis)
     simp only [transferAxisDouble, transferDefectGridSides,
       if_neg (by decide : (1 : Axis) ≠ 2),
       if_neg (by decide : (1 : Axis) ≠ 0),
-      if_pos (rfl : (1 : Axis) = 1), pow_succ', mul_assoc]
+      if_true, pow_succ', mul_assoc]
   · change (transferAxisDouble (transferDefectGridSides l i j k m) 2) (2 : Axis) =
       (transferDefectGridSides l i j (k+1) m) (2 : Axis)
     simp only [transferAxisDouble, transferDefectGridSides,
-      if_pos (rfl : (2 : Axis) = 2),
+      if_true,
       if_neg (by decide : (2 : Axis) ≠ 0),
       if_neg (by decide : (2 : Axis) ≠ 1), pow_succ', mul_assoc]
   · change (transferAxisDouble (transferDefectGridSides l i j k m) 2) (3 : Axis) =
@@ -308,7 +308,7 @@ theorem transferDefectGridSides_double3 (l : ℕ+) (i j k m : ℕ) :
       (transferDefectGridSides l i j k (m+1)) (0 : Axis)
     simp only [transferAxisDouble, transferDefectGridSides,
       if_neg (by decide : (0 : Axis) ≠ 3),
-      if_pos (rfl : (0 : Axis) = 0),
+      if_true,
       if_neg (by decide : (0 : Axis) ≠ 1),
       if_neg (by decide : (0 : Axis) ≠ 2), pow_succ', mul_assoc]
   · change (transferAxisDouble (transferDefectGridSides l i j k m) 3) (1 : Axis) =
@@ -316,7 +316,7 @@ theorem transferDefectGridSides_double3 (l : ℕ+) (i j k m : ℕ) :
     simp only [transferAxisDouble, transferDefectGridSides,
       if_neg (by decide : (1 : Axis) ≠ 3),
       if_neg (by decide : (1 : Axis) ≠ 0),
-      if_pos (rfl : (1 : Axis) = 1),
+      if_true,
       if_neg (by decide : (1 : Axis) ≠ 2), pow_succ', mul_assoc]
   · change (transferAxisDouble (transferDefectGridSides l i j k m) 3) (2 : Axis) =
       (transferDefectGridSides l i j k (m+1)) (2 : Axis)
@@ -324,11 +324,11 @@ theorem transferDefectGridSides_double3 (l : ℕ+) (i j k m : ℕ) :
       if_neg (by decide : (2 : Axis) ≠ 3),
       if_neg (by decide : (2 : Axis) ≠ 0),
       if_neg (by decide : (2 : Axis) ≠ 1),
-      if_pos (rfl : (2 : Axis) = 2), pow_succ', mul_assoc]
+      if_true, pow_succ', mul_assoc]
   · change (transferAxisDouble (transferDefectGridSides l i j k m) 3) (3 : Axis) =
       (transferDefectGridSides l i j k (m+1)) (3 : Axis)
     simp only [transferAxisDouble, transferDefectGridSides,
-      if_pos (rfl : (3 : Axis) = 3),
+      if_true,
       if_neg (by decide : (3 : Axis) ≠ 0),
       if_neg (by decide : (3 : Axis) ≠ 1),
       if_neg (by decide : (3 : Axis) ≠ 2), pow_succ', mul_assoc]
