@@ -119,32 +119,32 @@ theorem rectangularWilsonPartition_eq_traceMoment {g : GaugeGroup}
   rw [wilsonTransferTraceMoment, if_neg (Nat.ne_of_gt (s timeAxis).pos)]
   exact rectangularWilsonPartition_eq_chainDiagonal C N p s
 
+/-- Integrate a uniform strictly positive lower bound against a probability
+measure. Keep measure-theoretic elaboration generic, then instantiate it
+with the already verified integrability of the Wilson diagonal. -/
+private theorem transferTraceIntegral_pos_of_lower {X : Type*} [MeasurableSpace X]
+    (μ : Measure X) [IsProbabilityMeasure μ] (f : X → ℝ) (l : ℝ)
+    (hf : Integrable f μ) (hl : 0 < l) (h : ∀ x, l ≤ f x) :
+    0 < ∫ x, f x ∂μ := by
+  have hle : l ≤ ∫ x, f x ∂μ := by
+    calc
+      l = ∫ _x : X, l ∂μ := by simp [integral_const, measureReal_def]
+      _ ≤ _ := integral_mono (integrable_const _) hf h
+  exact hl.trans_le hle
+
 theorem wilsonTransferTraceMoment_one_pos {g : GaugeGroup}
     (C : WilsonFamily g) (N p : ℕ) (s : RectangularSides) :
     0 < wilsonTransferTraceMoment C N p s 1 := by
-  let μ := transferSpatialPrior C s
-  letI : IsProbabilityMeasure μ := transferSpatialPrior_probability C s
-  letI : IsFiniteMeasure μ := inferInstance
-  let K : TransferSpatialLinks g s → ℝ := fun A => wilsonOneStepKernel C N p s A A
-  let E := |C.beta N p| * transferKernelEnergyBound s
-  have hK : Measurable K :=
-    (wilsonOneStepKernel_measurable C N p s).comp (measurable_id.prodMk measurable_id)
-  have hi : Integrable K μ := by
-    apply transferTrace_bounded_integrable μ K hK (Real.exp E)
-    intro A
-    change ‖wilsonOneStepKernel C N p s A A‖ ≤ Real.exp E
-    rw [Real.norm_eq_abs, abs_of_pos (wilsonOneStepKernel_pos C N p s A A)]
-    exact (wilsonOneStepKernel_bounds C N p s A A).2
-  have hlow : Real.exp (-E) ≤ ∫ A, K A ∂μ := by
-    calc
-      Real.exp (-E) = ∫ _A : TransferSpatialLinks g s, Real.exp (-E) ∂μ := by
-        simp [integral_const, measureReal_def]
-      _ ≤ _ := integral_mono (integrable_const _) hi
-        (fun A => (wilsonOneStepKernel_bounds C N p s A A).1)
-  have hpos := (Real.exp_pos (-E)).trans_le hlow
-  simpa only [wilsonTransferTraceMoment, one_ne_zero, if_false, Nat.sub_self,
-    wilsonTransferKernelChain_zero, K, μ] using
-    (show 0 < ∫ A, K A ∂μ from hpos)
+  rw [wilsonTransferTraceMoment, if_neg (by decide : (1 : ℕ) ≠ 0), Nat.sub_self]
+  simp only [wilsonTransferKernelChain_zero]
+  letI : IsProbabilityMeasure (transferSpatialPrior C s) :=
+    transferSpatialPrior_probability C s
+  exact transferTraceIntegral_pos_of_lower (transferSpatialPrior C s)
+    (fun A : TransferSpatialLinks g s => wilsonOneStepKernel C N p s A A)
+    (Real.exp (-(|C.beta N p| * transferKernelEnergyBound s)))
+    (wilsonOneStepKernel_diagonal_integrable C N p s)
+    (Real.exp_pos _)
+    (fun A => (wilsonOneStepKernel_bounds C N p s A A).1)
 
 theorem wilsonTransferTraceMoment_eigenvalue_hasSum {g : GaugeGroup}
     (C : WilsonFamily g) (N p : ℕ) (s : RectangularSides) (hβ : 0 ≤ C.beta N p)
