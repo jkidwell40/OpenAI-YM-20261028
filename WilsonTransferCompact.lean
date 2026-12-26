@@ -73,7 +73,8 @@ theorem transferWilsonRankOneTerm_compact {g : GaugeGroup}
       rankOne ℂ (transferWilsonFeatureL2 C (C.beta N p) hβ s n k)
         (transferWilsonFeatureL2 C (C.beta N p) hβ s n k)) :=
     transferCompact_finset_sum Finset.univ _ (fun k _ => transferRankOne_compact _)
-  exact h.smul (transferWilsonTaylorCoeff g s (C.beta N p) n : ℂ)
+  simpa only [FunLike.coe_smul, FunLike.coe_sum] using
+    (h.smul (transferWilsonTaylorCoeff g s (C.beta N p) n : ℂ))
 
 theorem transferWilsonRankOneTerm_norm_le {g : GaugeGroup}
     (C : WilsonFamily g) (N p : ℕ) (s : RectangularSides) (hβ : 0 ≤ C.beta N p)
@@ -214,8 +215,10 @@ theorem wilsonTransferOperator_isCompactOperator {g : GaugeGroup}
   have hfinite (t : Finset ℕ) :
       IsCompactOperator ((∑ n ∈ t, R n) :
         WilsonTransferL2 C s →L[ℂ] WilsonTransferL2 C s) :=
-    transferCompact_finset_sum t R
-      (fun n _ => transferWilsonRankOneTerm_compact C N p s hβ n)
+    by
+      simpa only [FunLike.coe_sum] using
+        (transferCompact_finset_sum t R
+          (fun n _ => transferWilsonRankOneTerm_compact C N p s hβ n))
   exact isCompactOperator_of_tendsto
     (F := fun t : Finset ℕ => ∑ n ∈ t, R n) hlim
     (Filter.Eventually.of_forall hfinite)
