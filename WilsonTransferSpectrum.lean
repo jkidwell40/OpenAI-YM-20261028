@@ -67,7 +67,7 @@ theorem transferCompactEigenbasis_exists {H : Type u} [NormedAddCommGroup H]
           subst j
           exact hij rfl
         exact (b z).orthonormal.inner_eq_zero hn
-      · exact hs.orthogonalFamily_eigenspaces z q h (b z i) (b q j)
+      · exact hs.orthogonalFamily_eigenspaces h (b z i) (b q j)
   let K := Submodule.span ℂ (Set.range v)
   have hU : (⨆ z, U z)ᗮ = ⊥ :=
     ContinuousLinearMap.orthogonalComplement_iSup_eigenspaces_eq_bot hc hs
