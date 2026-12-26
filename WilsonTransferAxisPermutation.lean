@@ -48,7 +48,7 @@ theorem axisPermutationSiteEquiv_step (s : RectangularSides)
   simp only [axisPermutationSiteEquiv_apply, Pi.add_apply]
   by_cases h : j = i
   · subst j
-    simp
+    simp <;> with_unfolding_all rfl
   · have h' : e j ≠ e i := fun hh => h (e.injective hh)
     have h'' : i ≠ j := Ne.symm h
     have h''' : e i ≠ e j := Ne.symm h'
