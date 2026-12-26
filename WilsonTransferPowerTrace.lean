@@ -205,6 +205,8 @@ theorem transferNorm_sq_polarization {H : Type*}
     (1/4 : ℝ) * (‖x+y‖^2 - ‖x-y‖^2) = (⟪x, y⟫_ℂ).re := by
   rw [InnerProductSpace.norm_sq_eq_re_inner (𝕜 := ℂ) (x+y),
     InnerProductSpace.norm_sq_eq_re_inner (𝕜 := ℂ) (x-y)]
+  change (1/4 : ℝ) * ((⟪x+y, x+y⟫_ℂ).re - (⟪x-y, x-y⟫_ℂ).re) =
+    (⟪x, y⟫_ℂ).re
   have hc : (⟪y, x⟫_ℂ).re = (⟪x, y⟫_ℂ).re := inner_re_symm (𝕜 := ℂ) y x
   simp only [inner_add_left, inner_add_right, inner_sub_left, inner_sub_right,
     Complex.add_re, Complex.sub_re, hc]
@@ -264,8 +266,10 @@ theorem wilsonTransferOperator_productTrace_hasSum_features {g : GaugeGroup}
     {ι : Type*} (b : HilbertBasis ι ℂ (WilsonTransferL2 C s)) :
     HasSum (fun i => (⟪b i, wilsonTransferOperator C N p s (S (b i))⟫_ℂ).re)
       (∑' n, transferWilsonMixedTraceTerm C N p s hβ S n) := by
-  have hR : IsSelfAdjoint (1 + S) := IsSelfAdjoint.one.add hS
-  have hL : IsSelfAdjoint (1 - S) := IsSelfAdjoint.one.sub hS
+  have hOne : IsSelfAdjoint (1 : WilsonTransferL2 C s →L[ℂ] WilsonTransferL2 C s) :=
+    IsSelfAdjoint.one
+  have hR : IsSelfAdjoint (1 + S) := IsSelfAdjoint.add hOne hS
+  have hL : IsSelfAdjoint (1 - S) := IsSelfAdjoint.sub hOne hS
   have hp := wilsonTransferOperator_conjugatedTrace_hasSum C N p s hβ (1+S) hR b
   have hm := wilsonTransferOperator_conjugatedTrace_hasSum C N p s hβ (1-S) hL b
   have hpoint (i : ι) :
