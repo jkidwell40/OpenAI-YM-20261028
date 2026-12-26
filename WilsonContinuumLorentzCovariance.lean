@@ -41,7 +41,7 @@ def continuumParity : Spacetime →L[ℝ] Spacetime :=
         ext i
         change (if i = timeAxis then (x+y) i else -(x+y) i) =
           (if i = timeAxis then x i else -x i) + (if i = timeAxis then y i else -y i)
-        by_cases hi : i = timeAxis <;> simp [hi, PiLp.add_apply]
+        by_cases hi : i = timeAxis <;> simp [hi, PiLp.add_apply] <;> ring
       map_smul' := by
         intro a x
         ext i
