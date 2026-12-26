@@ -279,8 +279,10 @@ theorem continuumPositiveLaplace_tendsto_zero {X : Type*} [MeasurableSpace X]
           filter_upwards [hlim.eventually (eventually_ge_atTop (-b / E x))] with k hk
           have hmul := (div_le_iff₀ hp).mp hk
           linarith only [hmul]
-        simpa only [f, Set.indicator_of_mem hx, Function.comp_apply] using
-          Real.tendsto_exp_atBot.comp hlin
+        have hExp : Tendsto (Real.exp ∘ fun k : ℕ => -(τ k) * E x)
+            atTop (𝓝 0) := Real.tendsto_exp_atBot.comp hlin
+        rw [Function.comp_def] at hExp
+        simpa only [f, Set.indicator_of_mem hx] using hExp
       · simp only [f, Set.indicator_of_notMem hx]
         exact tendsto_const_nhds
   simpa [f, S, continuumPositiveLaplace] using hD
