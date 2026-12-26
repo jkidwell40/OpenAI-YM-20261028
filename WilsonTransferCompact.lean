@@ -28,7 +28,7 @@ noncomputable section
 
 namespace YangMills
 open MeasureTheory Filter InnerProductSpace
-open scoped BigOperators ENNReal InnerProductSpace ComplexConjugate
+open scoped BigOperators ENNReal InnerProductSpace ComplexConjugate Topology
 
 /-! ## Generic compact rank-one and finite-sum operators -/
 
@@ -73,7 +73,7 @@ theorem transferWilsonRankOneTerm_compact {g : GaugeGroup}
       rankOne ℂ (transferWilsonFeatureL2 C (C.beta N p) hβ s n k)
         (transferWilsonFeatureL2 C (C.beta N p) hβ s n k)) :=
     transferCompact_finset_sum Finset.univ _ (fun k _ => transferRankOne_compact _)
-  exact h.smul _
+  exact h.smul (transferWilsonTaylorCoeff g s (C.beta N p) n : ℂ)
 
 theorem transferWilsonRankOneTerm_norm_le {g : GaugeGroup}
     (C : WilsonFamily g) (N p : ℕ) (s : RectangularSides) (hβ : 0 ≤ C.beta N p)
@@ -182,8 +182,13 @@ theorem wilsonTransferOperator_rankOne_hasSum {g : GaugeGroup}
     have h : HasSum (fun n => ⟪f, R n f⟫_ℂ) ⟪f, S f⟫_ℂ :=
       hs.hasSum.mapL F
     have ht : HasSum (fun n => ⟪f, R n f⟫_ℂ) ⟪f, T f⟫_ℂ := by
-      simpa only [R, T, transferWilsonRankOneTerm_inner] using
-        wilsonTransferOperator_complexQuadratic_hasSum C N p s hβ f
+      have he : (fun n : ℕ => ⟪f, R n f⟫_ℂ) =
+          (fun n => (transferWilsonTaylorCoeff g s (C.beta N p) n : ℂ) *
+            transferL2KernelQuadratic (transferSpatialPrior C s) f
+              (fun q => transferWilsonAveragedPower C (C.beta N p) n q.1 q.2)) :=
+        funext (fun n => transferWilsonRankOneTerm_inner C N p s hβ n f)
+      rw [he]
+      exact wilsonTransferOperator_complexQuadratic_hasSum C N p s hβ f
     exact h.unique ht
   have hl : (S : H →ₗ[ℂ] H) = (T : H →ₗ[ℂ] H) := by
     apply (ext_inner_map (S : H →ₗ[ℂ] H) (T : H →ₗ[ℂ] H)).mp
@@ -206,9 +211,14 @@ theorem wilsonTransferOperator_isCompactOperator {g : GaugeGroup}
   have hlim : Tendsto (fun t : Finset ℕ => ∑ n ∈ t, R n) atTop
       (𝓝 (wilsonTransferOperator C N p s)) :=
     wilsonTransferOperator_rankOne_hasSum C N p s hβ
-  exact isCompactOperator_of_tendsto hlim (Filter.Eventually.of_forall
-    (fun t => transferCompact_finset_sum t R
-      (fun n _ => transferWilsonRankOneTerm_compact C N p s hβ n)))
+  have hfinite (t : Finset ℕ) :
+      IsCompactOperator ((∑ n ∈ t, R n) :
+        WilsonTransferL2 C s →L[ℂ] WilsonTransferL2 C s) :=
+    transferCompact_finset_sum t R
+      (fun n _ => transferWilsonRankOneTerm_compact C N p s hβ n)
+  exact isCompactOperator_of_tendsto
+    (F := fun t : Finset ℕ => ∑ n ∈ t, R n) hlim
+    (Filter.Eventually.of_forall hfinite)
 
 end YangMills
 
