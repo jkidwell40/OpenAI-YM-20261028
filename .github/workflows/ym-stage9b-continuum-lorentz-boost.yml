@@ -1,437 +1,270 @@
-import WilsonContinuumLorentzCovariance
+name: Stage 9B - Continuum proper Lorentz boosts
 
-/-!
-# Stage 9B — Close the pointwise Lorentz boost geometry
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'WilsonContinuumLorentzBoost.lean'
+      - '.github/workflows/ym-stage9b-continuum-lorentz-boost.yml'
 
-COMPILATION CANDIDATE after verified Stage 9A:
-1fee94df40d0788f6e5cd1fb8186435047c52f97 (431 audits).
+permissions:
+  contents: read
 
-Construct the actual public ProperLorentz transformations using two
-future-preserving Lorentz reflections. Each reflection is an involution,
-preserves the Minkowski square and forward cone, and has determinant
-independent of its nonzero timelike axis (rank-one determinant identity).
-Their product has determinant one.
+jobs:
+  transfer:
+    name: Compile continuum proper Lorentz boosts
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
 
-For Q(p)>0, reflect p to the rest momentum sqrt(Q(p)) e_t.
-For Q(p)=0, reflect p to a small positive multiple of spatial parity(p).
-The sum of initial and target momenta is future timelike in both cases.
-A final reflection about e_t leaves the time component unchanged and
-makes the full map proper. This includes the nonzero lightlike case.
+      - name: Record the source commit and pinned toolchain
+        run: |
+          set -euo pipefail
+          {
+            git log -1 --format='Source commit: %H'
+            sha256sum lean-toolchain lake-manifest.json lakefile.toml
+          } | tee ym-stage8-transfer-baseline.log
 
-The conclusion discharges the last geometric premise of Stage 9A,
-not the analytic spectral realization or uniform weak-coupling seed.
--/
+      - name: Install Lean toolchain and Mathlib cache
+        uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+          use-github-cache: false
 
-set_option autoImplicit false
-set_option synthInstance.maxHeartbeats 400000
-set_option maxHeartbeats 9000000
+      - name: Restore upstream compilation cache
+        uses: actions/cache/restore@v5
+        with:
+          path: .lake/build
+          key: ym-build-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lakefile.toml') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ym-build-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lakefile.toml') }}-
 
-noncomputable section
+      - name: Build verified bridge dependencies
+        run: |
+          set -o pipefail
+          timeout 19000 lake build Bridge 2>&1 | tee ym-stage8-transfer-dependencies.log
 
-namespace YangMills
+      - name: Compile existing verified rectangular extension into importable object
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/RectangularWilsonPartition.olean RectangularWilsonPartition.lean 2>&1 | tee ym-stage8-transfer-rectangular.log
 
-open MeasureTheory Set
-open scoped Topology BigOperators InnerProductSpace
+      - name: Compile and audit raw spatial-temporal layer equivalence
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/WilsonTransferSlices.olean WilsonTransferSlices.lean 2>&1 | tee ym-stage8-transfer-slices.log
 
-/-! ## The real Minkowski bilinear form in the public coordinates -/
+      - name: Compile and audit Wilson kernel and plaquette correspondence
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/WilsonTransferKernel.olean WilsonTransferKernel.lean 2>&1 | tee ym-stage8-transfer-kernel.log
 
-theorem continuumMinkowski_inner_split (x y : Spacetime) :
-    inner ℝ x (continuumParity y) =
-      time x * time y - inner ℝ (spatial x) (spatial y) := by
-  rw [PiLp.inner_apply, Fin.sum_univ_castSucc, PiLp.inner_apply]
-  change (∑ i : SpaceAxis, continuumParity y i.castSucc * x i.castSucc) +
-      continuumParity y timeAxis * x timeAxis =
-    time x * time y - ∑ i : SpaceAxis, spatial y i * spatial x i
-  have hs : (∑ i : SpaceAxis, continuumParity y i.castSucc * x i.castSucc) =
-      -(∑ i : SpaceAxis, spatial y i * spatial x i) := by
-    rw [← Finset.sum_neg_distrib]
-    apply Finset.sum_congr rfl
-    intro i _
-    rw [continuumParity_apply, if_neg (Fin.castSucc_ne_last i)]
-    change -y i.castSucc * x i.castSucc = -(y i.castSucc * x i.castSucc)
-    ring
-  rw [hs, continuumParity_apply, if_pos rfl]
-  unfold time
-  ring
+      - name: Compile and audit local action factorization
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/WilsonTransferAction.olean WilsonTransferAction.lean 2>&1 | tee ym-stage8-transfer-action.log
 
-theorem continuumMinkowski_add (x y : Spacetime) :
-    minkowskiSquare (x+y) =
-      minkowskiSquare x + minkowskiSquare y + 2 * inner ℝ x (continuumParity y) := by
-  simp only [← continuumParity_quadratic, map_add, inner_add_left, inner_add_right]
-  rw [continuumParity_inner_comm y x]
-  ring
+      - name: Compile and audit exact concrete transfer-energy and periodic raw product
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/WilsonTransferEnergy.olean WilsonTransferEnergy.lean 2>&1 | tee ym-stage8-transfer-energy.log
 
-theorem continuumMinkowski_smul (a : ℝ) (x : Spacetime) :
-    minkowskiSquare (a • x) = a^2 * minkowskiSquare x := by
-  simp only [← continuumParity_quadratic, map_smul, real_inner_smul_left, real_inner_smul_right]
-  ring
+      - name: Compile and audit exact Haar product reindexing
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/WilsonTransferHaar.olean WilsonTransferHaar.lean 2>&1 | tee ym-stage8-transfer-haar.log
 
-theorem continuumTime_add (x y : Spacetime) : time (x+y) = time x + time y := rfl
+      - name: Compile and audit integrability and periodic cyclic kernel integral
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/WilsonTransferIntegral.olean WilsonTransferIntegral.lean 2>&1 | tee ym-stage8-transfer-integral.log
 
-theorem continuumTime_sub (x y : Spacetime) : time (x-y) = time x - time y := rfl
+      - name: Compile and audit Wilson transfer kernel regularity
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/WilsonTransferRegularity.olean WilsonTransferRegularity.lean 2>&1 | tee ym-stage8-transfer-regularity.log
 
-theorem continuumTime_smul (a : ℝ) (x : Spacetime) : time (a • x) = a * time x := rfl
+      - name: Compile and audit concrete Wilson transfer operator
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/WilsonTransferOperator.olean WilsonTransferOperator.lean 2>&1 | tee ym-stage8-transfer-operator.log
 
-theorem continuumSpatial_smul (a : ℝ) (x : Spacetime) :
-    spatial (a • x) = a • spatial x := by
-  ext i
-  rfl
+      - name: Compile and audit exact gauge covariance and double Haar averaging
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/WilsonTransferGauge.olean WilsonTransferGauge.lean 2>&1 | tee ym-stage8-transfer-gauge.log
 
-theorem continuumCone_square_nonneg (x : Spacetime) (hx : x ∈ forwardCone) :
-    0 ≤ minkowskiSquare x := by
-  change ‖spatial x‖ ≤ time x at hx
-  unfold minkowskiSquare
-  linarith only [pow_le_pow_left₀ (norm_nonneg (spatial x)) hx 2]
+      - name: Compile and audit Wilson raw finite Gram positivity
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/WilsonTransferGram.olean WilsonTransferGram.lean 2>&1 | tee ym-stage8-transfer-gram.log
 
-theorem continuumTimelike_norm_lt (v : Spacetime)
-    (hvq : 0 < minkowskiSquare v) (hvt : 0 < time v) : ‖spatial v‖ < time v := by
-  by_contra! hn
-  have h := pow_le_pow_left₀ hvt.le hn 2
-  unfold minkowskiSquare at hvq
-  linarith only [h,hvq]
+      - name: Compile and audit exact averaged Wilson tensor features
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/WilsonTransferTensor.olean WilsonTransferTensor.lean 2>&1 | tee ym-stage8-transfer-tensor.log
 
-/-- A future timelike vector tests the time orientation of every
-nonspacelike vector by the Minkowski pairing, including zero. -/
-theorem continuumCone_iff_timelike_pair (v x : Spacetime)
-    (hvq : 0 < minkowskiSquare v) (hvt : 0 < time v) :
-    x ∈ forwardCone ↔
-      0 ≤ minkowskiSquare x ∧ 0 ≤ inner ℝ x (continuumParity v) := by
-  have hv := continuumTimelike_norm_lt v hvq hvt
-  constructor
-  · intro hx
-    refine ⟨continuumCone_square_nonneg x hx, ?_⟩
-    change ‖spatial x‖ ≤ time x at hx
-    have ht : 0 ≤ time x := (norm_nonneg _).trans hx
-    have h₁ := real_inner_le_norm (spatial x) (spatial v)
-    have h₂ := mul_le_mul hx hv.le (norm_nonneg (spatial v)) ht
-    rw [continuumMinkowski_inner_split]
-    linarith only [h₁,h₂]
-  · rintro ⟨hQ,hB⟩
-    by_cases ht : 0 ≤ time x
-    · change ‖spatial x‖ ≤ time x
-      by_contra! hn
-      have h := pow_lt_pow_left₀ hn ht (by decide : (2:ℕ) ≠ 0)
-      unfold minkowskiSquare at hQ
-      linarith only [h,hQ]
-    · have ht' : time x < 0 := lt_of_not_ge ht
-      have hs : ‖spatial x‖ ≤ -time x := by
-        by_contra! hn
-        have h := pow_lt_pow_left₀ hn (neg_nonneg.mpr ht'.le) (by decide : (2:ℕ) ≠ 0)
-        unfold minkowskiSquare at hQ
-        nlinarith only [h,hQ]
-      have hprod : ‖spatial x‖ * ‖spatial v‖ < (-time x) * time v :=
-        calc
-          _ ≤ (-time x) * ‖spatial v‖ := mul_le_mul_of_nonneg_right hs (norm_nonneg _)
-          _ < _ := mul_lt_mul_of_pos_left hv (neg_pos.mpr ht')
-      have hinner := neg_le_of_abs_le (abs_real_inner_le_norm (spatial x) (spatial v))
-      rw [continuumMinkowski_inner_split] at hB
-      exfalso
-      linarith only [hprod,hinner,hB]
+      - name: Compile and audit exact Haar-integrated kernel Gram positivity
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/WilsonTransferKernelPositive.olean WilsonTransferKernelPositive.lean 2>&1 | tee ym-stage8-transfer-kernel-positive.log
 
-/-! ## Construct actual Lorentz reflections -/
+      - name: Compile and audit actual Wilson L2 transfer operator positivity
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/WilsonTransferOperatorPositive.olean WilsonTransferOperatorPositive.lean 2>&1 | tee ym-stage8-transfer-operator-positive.log
 
-/-- The rank-one functional used to define the reflection. -/
-def continuumReflectionFunctional (v : Spacetime) : Spacetime →ₗ[ℝ] ℝ where
-  toFun := fun x => (2 / minkowskiSquare v) * inner ℝ x (continuumParity v)
-  map_add' := by
-    intro x y
-    change (2 / minkowskiSquare v) * inner ℝ (x+y) (continuumParity v) =
-      (2 / minkowskiSquare v) * inner ℝ x (continuumParity v) +
-        (2 / minkowskiSquare v) * inner ℝ y (continuumParity v)
-    rw [inner_add_left, mul_add]
-  map_smul' := by
-    intro a x
-    change (2 / minkowskiSquare v) * inner ℝ (a • x) (continuumParity v) =
-      a * ((2 / minkowskiSquare v) * inner ℝ x (continuumParity v))
-    rw [real_inner_smul_left]
-    ring
+      - name: Compile and audit positive Wilson finite trace criterion
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/WilsonTransferFiniteTrace.olean WilsonTransferFiniteTrace.lean 2>&1 | tee ym-stage8-transfer-finite-trace.log
 
-def continuumReflectionLine (v : Spacetime) : ℝ →ₗ[ℝ] Spacetime :=
-  (LinearMap.id : ℝ →ₗ[ℝ] ℝ).smulRight v
+      - name: Compile and audit exact Wilson one-step basis trace
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/WilsonTransferBasisTrace.olean WilsonTransferBasisTrace.lean 2>&1 | tee ym-stage8-transfer-basis-trace.log
 
-/-- Reflection about the timelike line of v. It fixes v and negates
-its Minkowski-orthogonal subspace. Two such reflections form a proper
-Lorentz transformation; no determinant assertion is made by definition. -/
-def continuumReflection (v : Spacetime) : Spacetime →L[ℝ] Spacetime :=
-  ((continuumReflectionLine v).comp (continuumReflectionFunctional v) -
-    LinearMap.id).toContinuousLinearMap
+      - name: Compile and audit actual Wilson iterated transfer kernels
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/WilsonTransferPowers.olean WilsonTransferPowers.lean 2>&1 | tee ym-stage8-transfer-powers.log
 
-theorem continuumReflection_apply (v x : Spacetime) :
-    continuumReflection v x =
-      ((2 / minkowskiSquare v) * inner ℝ x (continuumParity v)) • v - x := rfl
+      - name: Compile and audit actual Wilson periodic chain diagonal
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/WilsonTransferCycle.olean WilsonTransferCycle.lean 2>&1 | tee ym-stage8-transfer-cycle.log
 
-theorem continuumReflection_pair (v x : Spacetime) (hq : minkowskiSquare v ≠ 0) :
-    inner ℝ (continuumReflection v x) (continuumParity v) =
-      inner ℝ x (continuumParity v) := by
-  rw [continuumReflection_apply, inner_sub_left, real_inner_smul_left,
-    continuumParity_quadratic]
-  field_simp [hq] <;> ring
+      - name: Compile and audit Wilson power trace feature moments
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/WilsonTransferPowerTrace.olean WilsonTransferPowerTrace.lean 2>&1 | tee ym-stage8-transfer-power-trace.log
 
-theorem continuumReflection_involution (v x : Spacetime) (hq : minkowskiSquare v ≠ 0) :
-    continuumReflection v (continuumReflection v x) = x := by
-  rw [continuumReflection_apply v (continuumReflection v x),
-    continuumReflection_pair v x hq, continuumReflection_apply v x]
-  abel
+      - name: Compile and audit exact Wilson periodic partition trace
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/WilsonTransferPartitionTrace.olean WilsonTransferPartitionTrace.lean 2>&1 | tee ym-stage8-transfer-partition-trace.log
 
-theorem continuumReflection_square (v x : Spacetime) (hq : minkowskiSquare v ≠ 0) :
-    minkowskiSquare (continuumReflection v x) = minkowskiSquare x := by
-  rw [← continuumParity_quadratic (continuumReflection v x), continuumReflection_apply]
-  simp only [map_sub, map_smul, inner_sub_left, inner_sub_right,
-    real_inner_smul_left, real_inner_smul_right]
-  rw [continuumParity_inner_comm v x, continuumParity_quadratic v,
-    continuumParity_quadratic x]
-  field_simp [hq] <;> ring
+      - name: Compile and audit actual Wilson transfer compactness
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/WilsonTransferCompact.olean WilsonTransferCompact.lean 2>&1 | tee ym-stage8-transfer-compact.log
 
-theorem continuumReflection_cone (v x : Spacetime)
-    (hq : 0 < minkowskiSquare v) (ht : 0 < time v) :
-    continuumReflection v x ∈ forwardCone ↔ x ∈ forwardCone := by
-  rw [continuumCone_iff_timelike_pair v (continuumReflection v x) hq ht,
-    continuumCone_iff_timelike_pair v x hq ht,
-    continuumReflection_square v x hq.ne', continuumReflection_pair v x hq.ne']
+      - name: Compile and audit actual Wilson transfer spectral resolution
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/WilsonTransferSpectrum.olean WilsonTransferSpectrum.lean 2>&1 | tee ym-stage8-transfer-spectrum.log
 
-def continuumReflectionUnit (v : Spacetime) (hq : minkowskiSquare v ≠ 0) :
-    (Spacetime →L[ℝ] Spacetime)ˣ :=
-  ⟨continuumReflection v, continuumReflection v,
-    ContinuousLinearMap.ext fun x => continuumReflection_involution v x hq,
-    ContinuousLinearMap.ext fun x => continuumReflection_involution v x hq⟩
+      - name: Compile and audit actual Wilson trace ratio and leading eigenvalue
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/WilsonTransferTraceRatio.olean WilsonTransferTraceRatio.lean 2>&1 | tee ym-stage8-transfer-trace-ratio.log
 
-/-- The one-dimensional reverse rank-one product is exactly twice the
-identity. This is the only quantity needed in the determinant lemma. -/
-theorem continuumReflection_reverse_rankOne (v : Spacetime) (hq : minkowskiSquare v ≠ 0) :
-    (continuumReflectionFunctional v).comp (continuumReflectionLine v) =
-      (2 : ℝ) • (LinearMap.id : ℝ →ₗ[ℝ] ℝ) := by
-  apply LinearMap.ext
-  intro a
-  change (2 / minkowskiSquare v) * inner ℝ (a • v) (continuumParity v) = 2*a
-  rw [real_inner_smul_left, continuumParity_quadratic]
-  field_simp [hq] <;> ring
+      - name: Compile and audit temporal doubling and conditional Wilson defect bridge
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/WilsonTransferTemporalDoubling.olean WilsonTransferTemporalDoubling.lean 2>&1 | tee ym-stage8-transfer-temporal-doubling.log
 
-/-- Rectangular determinant lemma, using a genuine one-dimensional
-basis on the scalar factor and an arbitrary basis on spacetime. -/
-theorem continuumReflection_det (v : Spacetime) (hq : minkowskiSquare v ≠ 0) :
-    LinearMap.det (continuumReflection v).toLinearMap =
-      (-1 : ℝ) ^ Module.finrank ℝ Spacetime * (-1) := by
-  classical
-  let b := Module.finBasis ℝ Spacetime
-  let e := Module.Basis.singleton Unit ℝ
-  let U := continuumReflectionLine v
-  let V := continuumReflectionFunctional v
-  have hdet : LinearMap.det ((LinearMap.id : Spacetime →ₗ[ℝ] Spacetime) - U.comp V) =
-      LinearMap.det ((LinearMap.id : ℝ →ₗ[ℝ] ℝ) - V.comp U) := by
-    rw [← LinearMap.det_toMatrix b, ← LinearMap.det_toMatrix e]
-    simp only [map_sub, LinearMap.toMatrix_id, LinearMap.toMatrix_comp b e b,
-      LinearMap.toMatrix_comp e b e]
-    exact Matrix.det_one_sub_mul_comm _ _
-  have hz : (LinearMap.id : ℝ →ₗ[ℝ] ℝ) - V.comp U =
-      (-1 : ℝ) • (LinearMap.id : ℝ →ₗ[ℝ] ℝ) := by
-    rw [continuumReflection_reverse_rankOne v hq]
-    apply LinearMap.ext
-    intro a
-    change a - 2*a = -1*a
-    ring
-  have hsmall : LinearMap.det ((LinearMap.id : ℝ →ₗ[ℝ] ℝ) - V.comp U) = -1 := by
-    rw [hz, LinearMap.det_smul, LinearMap.det_id, mul_one, Module.finrank_self, pow_one]
-  rw [hsmall] at hdet
-  change LinearMap.det (U.comp V - LinearMap.id) = _
-  have hneg : U.comp V - LinearMap.id =
-      (-1 : ℝ) • ((LinearMap.id : Spacetime →ₗ[ℝ] Spacetime) - U.comp V) := by
-    rw [neg_one_smul, neg_sub]
-  rw [hneg, LinearMap.det_smul, hdet]
+      - name: Compile and audit exact axis permutation invariance
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/WilsonTransferAxisPermutation.olean WilsonTransferAxisPermutation.lean 2>&1 | tee ym-stage8-transfer-axis-permutation.log
 
-/-- Product of two future timelike line reflections, with determinant
-one derived from equal determinants and the involution property. -/
-def continuumReflectionProduct (v w : Spacetime)
-    (hvq : 0 < minkowskiSquare v) (hvt : 0 < time v)
-    (hwq : 0 < minkowskiSquare w) (hwt : 0 < time w) : ProperLorentz := by
-  refine ⟨continuumReflectionUnit w hwq.ne' * continuumReflectionUnit v hvq.ne', ?_, ?_, ?_⟩
-  · change LinearMap.det ((continuumReflection w).toLinearMap *
-      (continuumReflection v).toLinearMap) = 1
-    have heq : LinearMap.det (continuumReflection w).toLinearMap =
-        LinearMap.det (continuumReflection v).toLinearMap :=
-      (continuumReflection_det w hwq.ne').trans (continuumReflection_det v hvq.ne').symm
-    have hi : (continuumReflection v).toLinearMap * (continuumReflection v).toLinearMap = 1 := by
-      apply LinearMap.ext
-      intro x
-      exact continuumReflection_involution v x hvq.ne'
-    rw [map_mul, heq, ← map_mul, hi, map_one]
-  · intro x
-    change minkowskiSquare (continuumReflection w (continuumReflection v x)) = minkowskiSquare x
-    rw [continuumReflection_square w _ hwq.ne', continuumReflection_square v _ hvq.ne']
-  · intro x
-    change continuumReflection w (continuumReflection v x) ∈ forwardCone ↔ x ∈ forwardCone
-    rw [continuumReflection_cone w _ hwq hwt, continuumReflection_cone v _ hvq hvt]
+      - name: Compile and audit all-direction doubling and unconditional geometric defect bridge
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/WilsonTransferAllDirections.olean WilsonTransferAllDirections.lean 2>&1 | tee ym-stage8-transfer-all-directions.log
 
-/-! ## Choose the actual boost targets -/
+      - name: Compile and audit physical-scale spectral decay criterion
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/WilsonTransferPhysicalScale.olean WilsonTransferPhysicalScale.lean 2>&1 | tee ym-stage8-transfer-physical-scale.log
 
-def continuumTimeUnitVector : Spacetime :=
-  WithLp.toLp 2 (fun i => if i = timeAxis then (1 : ℝ) else 0)
+      - name: Compile and audit quadratic directional defect improvement
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/WilsonTransferDirectionalDefect.olean WilsonTransferDirectionalDefect.lean 2>&1 | tee ym-stage8-transfer-directional-defect.log
 
-theorem continuumTimeUnitVector_time : time continuumTimeUnitVector = 1 := by
-  change (if timeAxis = timeAxis then (1 : ℝ) else 0) = 1
-  simp
+      - name: Compile and audit the four-axis cubic Wilson defect bootstrap
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/WilsonTransferCubeBootstrap.olean WilsonTransferCubeBootstrap.lean 2>&1 | tee ym-stage8-transfer-cube-bootstrap.log
 
-theorem continuumTimeUnitVector_spatial : spatial continuumTimeUnitVector = 0 := by
-  ext i
-  change (if i.castSucc = timeAxis then (1:ℝ) else 0) = 0
-  rw [if_neg (Fin.castSucc_ne_last i)]
+      - name: Compile and audit dyadic propagation and conditional uniform physical decay
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/WilsonTransferDyadicScale.olean WilsonTransferDyadicScale.lean 2>&1 | tee ym-stage8-transfer-dyadic-scale.log
 
-theorem continuumTimeUnitVector_square : minkowskiSquare continuumTimeUnitVector = 1 := by
-  simp [minkowskiSquare, continuumTimeUnitVector_time, continuumTimeUnitVector_spatial]
+      - name: Compile and audit the conditional continuum spectral and invariant-mass bridge
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/WilsonContinuumSpectralBridge.olean WilsonContinuumSpectralBridge.lean 2>&1 | tee ym-stage8-transfer-continuum-spectral-bridge.log
 
-theorem continuumTimeReflection_time (x : Spacetime) :
-    time (continuumReflection continuumTimeUnitVector x) = time x := by
-  rw [continuumReflection_apply, continuumTime_sub, continuumTime_smul,
-    continuumTimeUnitVector_time, continuumTimeUnitVector_square, continuumMinkowski_inner_split,
-    continuumTimeUnitVector_time, continuumTimeUnitVector_spatial, inner_zero_right]
-  ring
+      - name: Compile and audit actual continuum joint Lorentz spectral covariance
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/WilsonContinuumLorentzCovariance.olean WilsonContinuumLorentzCovariance.lean 2>&1 | tee ym-stage8-transfer-continuum-lorentz-covariance.log
 
-/-- Equal-square momenta whose sum is timelike can be interchanged by
-the reflection about that sum. -/
-theorem continuumReflection_sum_map (p q : Spacetime)
-    (hq : minkowskiSquare p = minkowskiSquare q)
-    (hs : minkowskiSquare (p+q) ≠ 0) : continuumReflection (p+q) p = q := by
-  have hb : inner ℝ p (continuumParity (p+q)) =
-      minkowskiSquare p + inner ℝ p (continuumParity q) := by
-    rw [map_add, inner_add_right, continuumParity_quadratic]
-  have hcoef : (2 / minkowskiSquare (p+q)) * inner ℝ p (continuumParity (p+q)) = 1 := by
-    rw [hb]
-    field_simp [hs]
-    rw [continuumMinkowski_add, ← hq]
-    ring
-  rw [continuumReflection_apply, hcoef, one_smul]
-  abel
+      - name: Compile and audit explicit proper Lorentz boosts and geometric hypothesis elimination
+        run: |
+          set -o pipefail
+          lake env lean -o .lake/build/lib/lean/WilsonContinuumLorentzBoost.olean WilsonContinuumLorentzBoost.lean 2>&1 | tee ym-stage8-transfer-continuum-lorentz-boost.log
 
-/-- A second reflection about the time unit vector makes the boost
-proper and keeps the target time coordinate. -/
-theorem continuumBoost_equal_square (p q : Spacetime)
-    (hQ : minkowskiSquare p = minkowskiSquare q)
-    (hSq : 0 < minkowskiSquare (p+q)) (hSt : 0 < time (p+q)) :
-    ∃ A : ProperLorentz, time (A.val.val p) = time q := by
-  let A := continuumReflectionProduct (p+q) continuumTimeUnitVector hSq hSt
-    (by rw [continuumTimeUnitVector_square]; norm_num)
-    (by rw [continuumTimeUnitVector_time]; norm_num)
-  refine ⟨A, ?_⟩
-  change time (continuumReflection continuumTimeUnitVector (continuumReflection (p+q) p)) = _
-  rw [continuumTimeReflection_time, continuumReflection_sum_map p q hQ hSq.ne']
+      - name: Reject sorryAx in compiled checkpoint
+        run: |
+          if grep -nE 'sorryAx|declaration uses .sorry.' ym-stage8-transfer-rectangular.log ym-stage8-transfer-slices.log ym-stage8-transfer-kernel.log ym-stage8-transfer-action.log ym-stage8-transfer-energy.log ym-stage8-transfer-haar.log ym-stage8-transfer-integral.log ym-stage8-transfer-regularity.log ym-stage8-transfer-operator.log ym-stage8-transfer-gauge.log ym-stage8-transfer-gram.log ym-stage8-transfer-tensor.log ym-stage8-transfer-kernel-positive.log ym-stage8-transfer-operator-positive.log ym-stage8-transfer-finite-trace.log ym-stage8-transfer-basis-trace.log ym-stage8-transfer-powers.log ym-stage8-transfer-cycle.log ym-stage8-transfer-power-trace.log ym-stage8-transfer-partition-trace.log ym-stage8-transfer-compact.log ym-stage8-transfer-spectrum.log ym-stage8-transfer-trace-ratio.log ym-stage8-transfer-temporal-doubling.log ym-stage8-transfer-axis-permutation.log ym-stage8-transfer-all-directions.log ym-stage8-transfer-physical-scale.log ym-stage8-transfer-directional-defect.log ym-stage8-transfer-cube-bootstrap.log ym-stage8-transfer-dyadic-scale.log ym-stage8-transfer-continuum-spectral-bridge.log ym-stage8-transfer-continuum-lorentz-covariance.log ym-stage8-transfer-continuum-lorentz-boost.log; then
+            echo 'Unexpected sorryAx in compiled theorem dependencies'
+            exit 1
+          fi
 
-/-- Pointwise proper boost existence for every nonzero future momentum
-whose invariant square is below δ². Includes both timelike and
-lightlike momenta. -/
-theorem continuumLowMass_pointwiseBoost (δ : ℝ) (hδ : 0 < δ)
-    (p : Spacetime) (hp : p ∈ forwardCone) (ht : 0 < time p)
-    (hm : minkowskiSquare p < δ^2) :
-    ∃ A : ProperLorentz, 0 < time (A.val.val p) ∧ time (A.val.val p) < δ := by
-  have hQ := continuumCone_square_nonneg p hp
-  by_cases hpos : 0 < minkowskiSquare p
-  · let r := Real.sqrt (minkowskiSquare p)
-    let q := r • continuumTimeUnitVector
-    have hr : 0 < r := Real.sqrt_pos.2 hpos
-    have hsq : r^2 = minkowskiSquare p := Real.sq_sqrt hQ
-    have hrd : r < δ := by
-      by_contra! hn
-      have h := pow_le_pow_left₀ hδ.le hn 2
-      linarith only [h,hsq,hm]
-    have hqt : time q = r := by
-      dsimp only [q]
-      rw [continuumTime_smul, continuumTimeUnitVector_time, mul_one]
-    have hqq : minkowskiSquare q = minkowskiSquare p := by
-      dsimp only [q]
-      rw [continuumMinkowski_smul, continuumTimeUnitVector_square, mul_one, hsq]
-    have hpair : 0 < inner ℝ p (continuumParity q) := by
-      rw [continuumMinkowski_inner_split, hqt]
-      have hsp : spatial q = 0 := by
-        dsimp only [q]
-        rw [continuumSpatial_smul, continuumTimeUnitVector_spatial, smul_zero]
-      rw [hsp, inner_zero_right, sub_zero]
-      exact mul_pos ht hr
-    have hsum : 0 < minkowskiSquare (p+q) := by
-      rw [continuumMinkowski_add,hqq]
-      linarith only [hpos,hpair]
-    have hst : 0 < time (p+q) := by
-      rw [continuumTime_add,hqt]
-      exact add_pos ht hr
-    obtain ⟨A,hA⟩ := continuumBoost_equal_square p q hqq.symm hsum hst
-    rw [hqt] at hA
-    refine ⟨A, ?_, ?_⟩ <;> linarith only [hA,hr,hrd]
-  · have hzero : minkowskiSquare p = 0 := le_antisymm (not_lt.mp hpos) hQ
-    let a := δ / (2*time p)
-    let q := a • continuumParity p
-    have ha : 0 < a := div_pos hδ (mul_pos (by norm_num) ht)
-    have hap : a*time p = δ/2 := by
-      dsimp only [a]
-      field_simp [ht.ne'] <;> ring
-    have hqt : time q = δ/2 := by
-      dsimp only [q]
-      rw [continuumTime_smul, continuumParity_time, hap]
-    have hqq : minkowskiSquare q = 0 := by
-      dsimp only [q]
-      rw [continuumMinkowski_smul, continuumParity_square, hzero, mul_zero]
-    have hpne : p ≠ 0 := by
-      intro h
-      subst p
-      simp [time] at ht
-    have hpair : 0 < inner ℝ p (continuumParity q) := by
-      dsimp only [q]
-      rw [map_smul, continuumParity_involution, real_inner_smul_right]
-      exact mul_pos ha (real_inner_self_pos.mpr hpne)
-    have hsum : 0 < minkowskiSquare (p+q) := by
-      rw [continuumMinkowski_add,hzero,hqq]
-      linarith only [hpair]
-    have hst : 0 < time (p+q) := by
-      rw [continuumTime_add,hqt]
-      linarith only [ht,hδ]
-    obtain ⟨A,hA⟩ := continuumBoost_equal_square p q (hzero.trans hqq.symm) hsum hst
-    rw [hqt] at hA
-    refine ⟨A, ?_, ?_⟩ <;> linarith only [hA,hδ]
+      - name: Require the checkpoint audit counts and standard axiom set
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' | tee ym-stage8-transfer-axiom-audit.log
+          import pathlib, re
+          expected = {
+              "rectangular": 6, "slices": 7, "kernel": 3, "action": 7,
+              "energy": 14, "haar": 7, "integral": 18, "regularity": 18,
+              "operator": 7, "gauge": 20, "gram": 13, "tensor": 26, "kernel-positive": 11, "operator-positive": 16, "finite-trace": 14, "basis-trace": 9, "powers": 17, "cycle": 13, "power-trace": 15, "partition-trace": 9, "compact": 10, "spectrum": 10, "trace-ratio": 11, "temporal-doubling": 14, "axis-permutation": 19, "all-directions": 10, "physical-scale": 7, "directional-defect": 14, "cube-bootstrap": 27, "dyadic-scale": 13, "continuum-spectral-bridge": 20, "continuum-lorentz-covariance": 26, "continuum-lorentz-boost": 32,
+          }
+          allowed = {"propext", "Classical.choice", "Quot.sound"}
+          total = 0
+          for suffix, count in expected.items():
+              p = pathlib.Path(f"ym-stage8-transfer-{suffix}.log")
+              text = p.read_text()
+              reports = re.findall(r"'([^']+)' depends on axioms:\s*\[([^\]]*)\]", text)
+              reports += [(name, "") for name in re.findall(r"'([^']+)' does not depend on any axioms", text)]
+              if len(reports) != count or len({name for name, _ in reports}) != count:
+                  raise SystemExit(f"{p}: expected {count} distinct axiom reports, found {len(reports)}")
+              for name, axioms in reports:
+                  observed = {a.strip() for a in axioms.split(",") if a.strip()}
+                  if not observed <= allowed:
+                      raise SystemExit(f"{name}: unexpected axioms {sorted(observed - allowed)}")
+              total += len(reports)
+              print(f"{p}: {count} checks passed")
+          print(f"{total} axiom reports passed; no nonstandard axioms in audited declarations.")
+          PY
+          git diff --exit-code HEAD -- '*.lean' lean-toolchain lake-manifest.json lakefile.toml
 
-/-- Fully discharged geometric boost cover of Stage 9. -/
-theorem continuumLowMassBoostCover_holds (δ : ℝ) (hδ : 0 < δ) :
-    ContinuumLowMassBoostCover δ :=
-  continuumLowMassBoostCover_of_pointwise δ (continuumLowMass_pointwiseBoost δ hδ)
+      - name: Save compilation cache
+        if: always()
+        uses: actions/cache/save@v5
+        with:
+          path: .lake/build
+          key: ym-build-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'lakefile.toml') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
-/-- The continuum theorem after closing the Lorentz spectral and
-geometric hypotheses. Only existing lattice seed, eventual nonnegative
-coupling, and dense actual spectral realization remain as extra premises. -/
-theorem continuumMassGap_of_oneScale_realization_geometric
-    {g : GaugeGroup} {C : WilsonFamily g}
-    (T : Hierarchy C) (order : ℕ → ℕ) (hP : T.Properties order)
-    (hH : OneScaleDefectBound C order)
-    (hβ : ∃ Nβ : ℕ, ∀ N : ℕ, Nβ ≤ N → ∀ k : ℕ, 0 ≤ C.beta N (order k))
-    (hR : ContinuumSpectralRealization T order) : T.HasMassGap :=
-  continuumMassGap_of_oneScale_realization_pointwiseBoost T order hP hH hβ hR
-    continuumLowMass_pointwiseBoost
+      - name: Upload source-check and axiom logs
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: ym-stage9b-continuum-lorentz-boost-logs
+          path: ym-stage8-transfer-*.log
+          if-no-files-found: warn
+          retention-days: 14
 
-end YangMills
-
-#print axioms YangMills.continuumMinkowski_inner_split
-#print axioms YangMills.continuumMinkowski_add
-#print axioms YangMills.continuumMinkowski_smul
-#print axioms YangMills.continuumTime_add
-#print axioms YangMills.continuumTime_sub
-#print axioms YangMills.continuumTime_smul
-#print axioms YangMills.continuumSpatial_smul
-#print axioms YangMills.continuumCone_square_nonneg
-#print axioms YangMills.continuumTimelike_norm_lt
-#print axioms YangMills.continuumCone_iff_timelike_pair
-#print axioms YangMills.continuumReflectionFunctional
-#print axioms YangMills.continuumReflectionLine
-#print axioms YangMills.continuumReflection
-#print axioms YangMills.continuumReflection_apply
-#print axioms YangMills.continuumReflection_pair
-#print axioms YangMills.continuumReflection_involution
-#print axioms YangMills.continuumReflection_square
-#print axioms YangMills.continuumReflection_cone
-#print axioms YangMills.continuumReflectionUnit
-#print axioms YangMills.continuumReflection_reverse_rankOne
-#print axioms YangMills.continuumReflection_det
-#print axioms YangMills.continuumReflectionProduct
-#print axioms YangMills.continuumTimeUnitVector
-#print axioms YangMills.continuumTimeUnitVector_time
-#print axioms YangMills.continuumTimeUnitVector_spatial
-#print axioms YangMills.continuumTimeUnitVector_square
-#print axioms YangMills.continuumTimeReflection_time
-#print axioms YangMills.continuumReflection_sum_map
-#print axioms YangMills.continuumBoost_equal_square
-#print axioms YangMills.continuumLowMass_pointwiseBoost
-#print axioms YangMills.continuumLowMassBoostCover_holds
-#print axioms YangMills.continuumMassGap_of_oneScale_realization_geometric
