@@ -218,14 +218,22 @@ theorem wilsonPublicReflectedPair_normalizedTrace_hasSum {g : GaugeGroup}
           ⟪b i, B₀.adjoint ((T^(n+1)) (B₀ ((T^(a+1)) (b i))))⟫_ℂ := by
     rw [hp (n+1), hp (a+1), hB, transferPairedTrace_real_smul,
       ← pow_add, ← pow_add, ← pow_add, hL']
+  let Z₀ := wilsonTransferTraceMoment C N p s (s timeAxis).val
+  let E : ℂ := ∫ U, wilsonReflectedPairObservable k a n F hL U
+    ∂wilsonLaw g (C.period p * C.denominator N) (C.beta N p) C.haar
   have hs := (wilsonPublicReflectedPair_trace_hasSum C N p hβ k a n F hF M hM0 hM hL b).mul_left
     ((c^(s timeAxis).val : ℝ) : ℂ)
-  change HasSum (fun i => ⟪b i, B.adjoint ((P^(n+1)) (B ((P^(a+1)) (b i))))⟫_ℂ) _
-  simp only [hterm]
-  dsimp only at hs
-  convert hs using 1
-  simp only [c, inv_pow, div_eq_mul_inv, Complex.ofReal_mul, Complex.ofReal_inv]
-  ring
+  change HasSum (fun i => ((c^(s timeAxis).val : ℝ) : ℂ) *
+      ⟪b i, B₀.adjoint ((T^(n+1)) (B₀ ((T^(a+1)) (b i))))⟫_ℂ)
+    (((c^(s timeAxis).val : ℝ) : ℂ) * ((Z₀ : ℂ) * E)) at hs
+  change HasSum (fun i => ⟪b i, B.adjoint ((P^(n+1)) (B ((P^(a+1)) (b i))))⟫_ℂ)
+    (((Z₀ / leading^(s timeAxis).val : ℝ) : ℂ) * E)
+  have hvalue : ((c^(s timeAxis).val : ℝ) : ℂ) * ((Z₀ : ℂ) * E) =
+      ((Z₀ / leading^(s timeAxis).val : ℝ) : ℂ) * E := by
+    simp only [c, inv_pow, div_eq_mul_inv, Complex.ofReal_mul, Complex.ofReal_inv]
+    ring
+  rw [hvalue] at hs
+  simpa only [hterm] using hs
 
 /-- Control the actual normalized marked operator by the sup norm of
 the mark, conditional only on the leading-eigenvalue operator norm bound.
@@ -240,9 +248,17 @@ theorem wilsonNormalizedMarkedPairOperator_norm_le {g : GaugeGroup}
   let T := wilsonTransferOperator C N p s
   let c := leading⁻¹ ^ (k+1)
   have hc : 0 ≤ c := pow_nonneg (inv_nonneg.mpr hl.le) _
-  have hp : ‖T^(k+1)‖ ≤ leading^(k+1) :=
-    (norm_pow_le T _).trans (pow_le_pow_left₀ (norm_nonneg _) hT _)
-  unfold wilsonNormalizedMarkedPairOperator
+  -- No NormOneClass instance is needed when all powers are positive.
+  have hpow (r : ℕ) : ‖T^(r+1)‖ ≤ leading^(r+1) := by
+    induction r with
+    | zero => simpa only [Nat.zero_add, pow_one] using hT
+    | succ r ih =>
+      change ‖T ^ ((r+1)+1)‖ ≤ leading ^ ((r+1)+1)
+      rw [pow_succ T (r+1), pow_succ leading (r+1)]
+      exact (norm_mul_le (T^(r+1)) T).trans
+        (mul_le_mul ih hT (norm_nonneg _) (pow_nonneg hl.le _))
+  have hp : ‖T^(k+1)‖ ≤ leading^(k+1) := hpow k
+  change ‖((c : ℝ) : ℂ) • wilsonOpenMarkedBlockOperator C N p s k F hF M hM0 hM‖ ≤ M
   rw [norm_smul, Complex.norm_real, Real.norm_of_nonneg hc]
   calc
     _ ≤ c * (M * ‖T^(k+1)‖) :=
@@ -434,7 +450,8 @@ theorem wilsonPublicReflectedPair_thermalComparison {g : GaugeGroup}
         ((P^(n+1)) (B ((P^(a+1)) (b j)))))).re) (Zfull * E.re) := by
     have hs := Complex.hasSum_re
       (wilsonPublicReflectedPair_normalizedTrace_hasSum C N p hβ k a n (ev i) F hF M hM0 hM hL b)
-    dsimp only at hs
+    change HasSum (fun j => (inner ℂ (b j) (B.adjoint
+        ((P^(n+1)) (B ((P^(a+1)) (b j)))))).re) (((Zfull : ℂ) * E).re) at hs
     simpa only [Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, zero_mul, sub_zero] using hs
   obtain ⟨hs,herr⟩ := transferThermalBasisNumerator_compare_fullDenominator P B b r i
     (a+1) (n+1) Zshort Zfull D hPe hr hr1 hri hshort hfull1 hZle hD hdec
