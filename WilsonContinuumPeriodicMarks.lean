@@ -321,11 +321,36 @@ def transferCanonicalCyclicCut (k : Fin 4 → ℕ) (L : ℕ) [NeZero L]
         ((k 2+1 : ℕ) : ZMod L) + ((k 3+1 : ℕ) : ZMod L) = 0 := by
       rw [← Nat.cast_add, ← Nat.cast_add, ← Nat.cast_add, hL, ZMod.natCast_self]
     push_cast at hz
-    fin_cases i <;>
-      rw [transferCutTimeEquiv_apply, transferCutTimeEquiv_apply] <;>
-      norm_num [Fin.sum_univ_succ, Fin.castLE, Fin.last] <;>
-      push_cast <;> try ring
-    linear_combination -hz
+    -- Evaluate the prefix sums at concrete Fin indices before casting.
+    let offset (j : Fin 4) : ℕ :=
+      ∑ l : Fin j.val, (k (Fin.castLE j.isLt.le l) + 1)
+    have h0 : offset 0 = 0 := by
+      change (∑ l : Fin 0, (k (Fin.castLE (by decide : 0 ≤ 4) l) + 1)) = 0
+      simp
+    have h1 : offset 1 = k 0 + 1 := by
+      change (∑ l : Fin 1, (k (Fin.castLE (by decide : 1 ≤ 4) l) + 1)) = _
+      simp [Fin.sum_univ_succ] <;> rfl
+    have h2 : offset 2 = (k 0 + 1) + (k 1 + 1) := by
+      change (∑ l : Fin 2, (k (Fin.castLE (by decide : 2 ≤ 4) l) + 1)) = _
+      simp [Fin.sum_univ_succ] <;> omega
+    have h3 : offset 3 = (k 0 + 1) + ((k 1 + 1) + (k 2 + 1)) := by
+      change (∑ l : Fin 3, (k (Fin.castLE (by decide : 3 ≤ 4) l) + 1)) = _
+      simp [Fin.sum_univ_succ] <;> omega
+    have hstep (j : Fin 4) :
+        (offset (j+1) : ZMod L) = (offset j : ZMod L) + (k j : ZMod L) + 1 := by
+      fin_cases j
+      · change (offset 1 : ZMod L) = (offset 0 : ZMod L) + (k 0 : ZMod L) + 1
+        rw [h1, h0] <;> push_cast <;> ring
+      · change (offset 2 : ZMod L) = (offset 1 : ZMod L) + (k 1 : ZMod L) + 1
+        rw [h2, h1] <;> push_cast <;> ring
+      · change (offset 3 : ZMod L) = (offset 2 : ZMod L) + (k 2 : ZMod L) + 1
+        rw [h3, h2] <;> push_cast <;> ring
+      · change (offset 0 : ZMod L) = (offset 3 : ZMod L) + (k 3 : ZMod L) + 1
+        rw [h0, h3] <;> push_cast <;> linear_combination -hz
+    rw [transferCutTimeEquiv_apply, transferCutTimeEquiv_apply]
+    change ((offset (i+1) + 0 : ℕ) : ZMod L) =
+      ((offset i + k i : ℕ) : ZMod L) + 1
+    simpa only [Nat.add_zero, Nat.cast_add] using hstep i
 
 /-! ## Coupled marks: exact finite-volume Fubini disintegration -/
 
@@ -453,8 +478,15 @@ theorem wilsonPublicFourMark_integral_eq_kernels {g : GaugeGroup}
       ∂transferLayerPrior C s := by
       apply integral_congr_ae
       filter_upwards with q
-      unfold wilsonPeriodicFourMark
-      rw [transferSpatialLayers_assemble, transferTemporalLayers_assemble]
+      -- Pin both implicit side lengths to s; use the inverse law of
+      -- the verified full link equivalence, rather than rewriting projections.
+      change transferPeriodicFourMark k e.index F
+          ((transferLinkEquiv g s) ((transferLinkEquiv g s).symm q)) *
+            (transferPublicRawProduct C N p s q : ℂ) =
+        transferPeriodicFourMark k e.index F q * (transferPublicRawProduct C N p s q : ℂ)
+      exact congrArg (fun z : TransferLayerPair g s =>
+        transferPeriodicFourMark k e.index F z * (transferPublicRawProduct C N p s q : ℂ))
+        ((transferLinkEquiv g s).apply_symm_apply q)
     _ = _ := by
       exact transferPeriodicFourMark_integral_eq_kernels
         (transferSpatialPrior C s) (transferTemporalPrior C s)
@@ -569,15 +601,22 @@ theorem transferComplexFourCycle_eq_convolution {X : Type*} [MeasurableSpace X]
       filter_upwards with w
       apply integral_congr_ae
       filter_upwards with x
-      rw [transferComplexFinHeadTail_integral μ 1 (fun q => P w x q.1 (q.2 0))
-        (transferComplexFourProduct_integrable _ K hK b hb hB _ _ _ _
-          measurable_const measurable_const measurable_fst ((measurable_pi_apply 0).comp measurable_snd))]
-      apply integral_congr_ae
-      filter_upwards with y
-      rw [transferComplexFinHeadTail_integral μ 0 (fun q => P w x y q.1)
-        (transferComplexFourProduct_integrable _ K hK b hb hB _ _ _ _
-          measurable_const measurable_const measurable_const measurable_fst)]
-      simp [integral_const, measureReal_def]
+      calc
+        _ = ∫ y, ∫ v : Fin 1 → X, P w x y (v 0)
+            ∂(Measure.pi fun _ : Fin 1 => μ) ∂μ := by
+          exact transferComplexFinHeadTail_integral μ 1 (fun q => P w x q.1 (q.2 0))
+            (transferComplexFourProduct_integrable _ K hK b hb hB _ _ _ _
+              measurable_const measurable_const measurable_fst ((measurable_pi_apply 0).comp measurable_snd))
+        _ = _ := by
+          apply integral_congr_ae
+          filter_upwards with y
+          calc
+            _ = ∫ z, ∫ _v : Fin 0 → X, P w x y z
+                ∂(Measure.pi fun _ : Fin 0 => μ) ∂μ := by
+              exact transferComplexFinHeadTail_integral μ 0 (fun q => P w x y q.1)
+                (transferComplexFourProduct_integrable _ K hK b hb hB _ _ _ _
+                  measurable_const measurable_const measurable_const measurable_fst)
+            _ = _ := by simp [integral_const, measureReal_def]
     _ = ∫ w, ∫ x, Q (x,w) ∂μ ∂μ := by
       apply integral_congr_ae
       filter_upwards with w
