@@ -45,7 +45,8 @@ theorem transferReverseInternal_involutive {X Y : Type*} (r : Y → Y)
   · funext i
     simp only [transferReverseInternal, Fin.rev_rev]
   · funext i
-    simp only [transferReverseInternal, Fin.rev_rev, hr]
+    simp only [transferReverseInternal, Fin.rev_rev]
+    exact hr (z.2 i)
 
 theorem transferReflectOpenBlock_involutive {X Y : Type*} (r : Y → Y)
     (hr : Function.Involutive r) (k : ℕ) :
