@@ -3,6 +3,7 @@ import WilsonContinuumPublicMoments
 /-!
 # Stage 9G — Coupled marked open Wilson blocks
 
+Fix 1: typed endpoint functions and explicit real-to-complex integral lift.
 Candidate after verified Stage 9F (831e55344e6007006d90939b2cea5de79de52ef7;
 511 axiom reports). A block with n internal spatial slices has n+1
 temporal layers. Keep the arbitrary joint complex mark on ALL these
@@ -52,23 +53,30 @@ private theorem transferOpenBlock_edge_measurable {X Y : Type*}
     [MeasurableSpace X] [MeasurableSpace Y] (n : ℕ) (i : Fin (n+1)) :
     Measurable (fun q : TransferOpenBlockData X Y n =>
       transferOpenBlockEdge n q.1.1 q.1.2 q.2.1 i) := by
-  have hleft : ∀ k : Fin (n+1),
-      Measurable (fun q : TransferOpenBlockData X Y n => Fin.cases q.1.1 q.2.1 k) := by
+  let leftEnd : Fin (n+1) → TransferOpenBlockData X Y n → X :=
+    fun k q => Fin.cases q.1.1 q.2.1 k
+  let rightEnd : Fin (n+1) → TransferOpenBlockData X Y n → X :=
+    fun k q => Fin.lastCases q.1.2 (fun j : Fin n => leftEnd j.succ q) k
+  have hleft : ∀ k : Fin (n+1), Measurable (leftEnd k) := by
     intro k
     refine Fin.cases ?_ ?_ k
-    · simp only [Fin.cases_zero]
-      exact measurable_fst.comp measurable_fst
+    · simpa only [leftEnd, Fin.cases_zero] using
+        (show Measurable (fun q : TransferOpenBlockData X Y n => q.1.1) from
+          measurable_fst.comp measurable_fst)
     · intro j
-      simp only [Fin.cases_succ]
-      exact (measurable_pi_apply j).comp (measurable_fst.comp measurable_snd)
-  unfold transferOpenBlockEdge
-  apply (hleft i).prodMk
-  refine Fin.lastCases ?_ ?_ i
-  · simp only [Fin.lastCases_last]
-    exact measurable_snd.comp measurable_fst
-  · intro j
-    simp only [Fin.lastCases_castSucc]
-    exact hleft j.succ
+      simpa only [leftEnd, Fin.cases_succ] using
+        (show Measurable (fun q : TransferOpenBlockData X Y n => q.2.1 j) from
+          (measurable_pi_apply j).comp (measurable_fst.comp measurable_snd))
+  have hright : ∀ k : Fin (n+1), Measurable (rightEnd k) := by
+    intro k
+    refine Fin.lastCases ?_ ?_ k
+    · simpa only [rightEnd, Fin.lastCases_last] using
+        (show Measurable (fun q : TransferOpenBlockData X Y n => q.1.2) from
+          measurable_snd.comp measurable_fst)
+    · intro j
+      simpa only [rightEnd, Fin.lastCases_castSucc] using hleft j.succ
+  change Measurable (fun q : TransferOpenBlockData X Y n => (leftEnd i q, rightEnd i q))
+  exact (hleft i).prodMk (hright i)
 
 /-- The unintegrated product uses every original intervening temporal layer. -/
 def transferOpenBlockRaw {X Y : Type*} (W : (X × X) × Y → ℝ)
@@ -579,15 +587,18 @@ theorem wilsonOpenMarkedBlockOperator_relative_norm_le {g : GaugeGroup} (C : Wil
   change ‖L‖ ≤ M * ‖T‖
   apply L.opNorm_le_bound (mul_nonneg hM0 (norm_nonneg T))
   intro f
-  let u : TransferSpatialLinks g s → ℂ := fun x => (‖f x‖ : ℂ)
-  have hu : MemLp u 2 μ := by
-    apply (Lp.memLp f).congr_norm
-      ((Complex.continuous_ofReal.measurable.comp
-        (Lp.stronglyMeasurable f).measurable.norm).aestronglyMeasurable)
+  let u : TransferSpatialLinks g s → ℂ := fun x => Complex.ofReal ‖f x‖
+  have humeas : AEStronglyMeasurable u μ :=
+    (Complex.continuous_ofReal.measurable.comp
+      (Lp.stronglyMeasurable f).measurable.norm).aestronglyMeasurable
+  have hunorm : ∀ᵐ x ∂μ, ‖f x‖ = ‖u x‖ := by
     filter_upwards with x
-    simp only [u, Complex.norm_real, Real.norm_of_nonneg (norm_nonneg (f x))]
+    change ‖f x‖ = ‖Complex.ofReal ‖f x‖‖
+    rw [Complex.norm_real, Real.norm_of_nonneg (norm_nonneg (f x))]
+  have hu : MemLp u 2 μ :=
+    (Lp.memLp f).congr_norm humeas hunorm
   let v : WilsonTransferL2 C s := hu.toLp u
-  have hv : ∀ᵐ x ∂μ, v x = (‖f x‖ : ℂ) := MemLp.coeFn_toLp hu
+  have hv : ∀ᵐ x ∂μ, v x = Complex.ofReal ‖f x‖ := MemLp.coeFn_toLp hu
   have hvnorm : ‖v‖ ≤ ‖f‖ := by
     apply Lp.norm_le_norm_of_ae_le
     filter_upwards [hv] with x hx
@@ -607,11 +618,13 @@ theorem wilsonOpenMarkedBlockOperator_relative_norm_le {g : GaugeGroup} (C : Wil
       (norm_nonneg _)
   have hLift (A : TransferSpatialLinks g s) :
       (∫ y, (K (A,y) : ℂ) * v y ∂μ) =
-        ((∫ y, K (A,y) * ‖f y‖ ∂μ) : ℂ) := by
-    rw [← integral_complex_ofReal]
-    apply integral_congr_ae
-    filter_upwards [hv] with y hy
-    rw [hy, Complex.ofReal_mul]
+        Complex.ofReal (∫ y, K (A,y) * ‖f y‖ ∂μ) := by
+    calc
+      _ = ∫ y, Complex.ofReal (K (A,y) * ‖f y‖) ∂μ := by
+        apply integral_congr_ae
+        filter_upwards [hv] with y hy
+        rw [hy, Complex.ofReal_mul]
+      _ = _ := integral_complex_ofReal
   have hpoint : ∀ᵐ A ∂μ, ‖(L f) A‖ ≤ M * ‖(T v) A‖ := by
     filter_upwards [wilsonOpenMarkedBlockOperator_apply_ae C N p s n F hF M hM0 hM f,
       wilsonTransferOperator_power_apply_ae C N p s n v] with A hL hT
