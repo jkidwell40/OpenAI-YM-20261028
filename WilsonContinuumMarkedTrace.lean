@@ -150,7 +150,7 @@ private theorem row_memLp (K : TransferRealizedComplexKernel X μ) (x : X) :
     (Complex.continuous_conj.measurable.comp
       (K.measurable_kernel.comp (measurable_const.prodMk measurable_id))).aestronglyMeasurable ?_
   filter_upwards with y
-  rw [RCLike.norm_conj, Real.norm_of_nonneg K.bound_nonneg]
+  rw [RCLike.norm_conj]
   exact K.norm_bound (x,y)
 
 /-- The conjugated row is an honest L2 vector. -/
@@ -209,7 +209,7 @@ private theorem row_norm_sq_measurable (K : TransferRealizedComplexKernel X μ) 
   have he : (fun x => ‖row μ K x‖^2) =
       fun x => (∫ y, conj (K.kernel (x,y)) * K.kernel (x,y) ∂μ).re := by
     funext x
-    rw [InnerProductSpace.norm_sq_eq_re_inner (𝕜 := ℂ), row_pair μ K K]
+    rw [InnerProductSpace.norm_sq_eq_re_inner (𝕜 := ℂ), row_pair μ K K] <;> rfl
   rw [he]
   exact Complex.continuous_re.measurable.comp hm
 
