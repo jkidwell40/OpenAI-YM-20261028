@@ -162,8 +162,9 @@ theorem wilsonStrictNat_ge_index (f : ℕ → ℕ) (hf : StrictMono f)
   induction n with
   | zero => exact Nat.zero_le _
   | succ n ih =>
-    have h := hf (Nat.lt_succ_self n)
-    omega
+    have h : f n < f (n+1) := hf (Nat.lt_succ_self n)
+    change n+1 ≤ f (n+1)
+    exact (Nat.succ_le_succ ih).trans (Nat.succ_le_of_lt h)
 
 /-- Actual public physical periods diverge on an increasing extraction,
 without an independent period-divergence premise. -/
@@ -277,7 +278,9 @@ theorem continuumPublicMomentRealization_of_fixedSmears {g : GaugeGroup}
     apply tendsto_pi_nhds.2
     exact hDiag
   have hR (a : Fin 6) : Tendsto (R a) atTop (𝓝 (Rlim a)) := by
-    exact (wilsonPublicSmearReadout_continuous (coeff a)).continuousAt.comp hz
+    have hc : ContinuousAt (wilsonPublicSmearReadout (coeff a)) lim :=
+      (wilsonPublicSmearReadout_continuous (coeff a)).continuousAt
+    exact hc.tendsto.comp hz
   have hs (i : ℕ) :
       ∃ S : WilsonPublicAnchoredSample C (cutoff i) (order (target i)),
         dist (((S.n0+1 : ℕ) : ℝ)*C.mesh (cutoff i)) (1 : ℝ) ≤ tol i ∧
