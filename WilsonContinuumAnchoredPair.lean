@@ -30,24 +30,16 @@ theorem wilsonTransferSpatial_countablyGenerated (g : GaugeGroup)
     (s : RectangularSides) : MeasurableSpace.CountablyGenerated (TransferSpatialLinks g s) := by
   letI : SecondCountableTopology (Matrix (Fin (g.n + 1)) (Fin (g.n + 1)) ℂ) :=
     inferInstanceAs (SecondCountableTopology (Fin (g.n + 1) → Fin (g.n + 1) → ℂ))
-  letI : BorelSpace (Matrix (Fin (g.n + 1)) (Fin (g.n + 1)) ℂ) :=
-    inferInstanceAs (BorelSpace (Fin (g.n + 1) → Fin (g.n + 1) → ℂ))
   letI : SecondCountableTopology (UnitaryRepresentation g.n) := by
     change SecondCountableTopology
-      (↥(Matrix.unitaryGroup (Fin (g.n + 1)) ℂ :
-        Set (Matrix (Fin (g.n + 1)) (Fin (g.n + 1)) ℂ)))
-    infer_instance
-  letI : BorelSpace (UnitaryRepresentation g.n) := by
-    change BorelSpace
       (↥(Matrix.unitaryGroup (Fin (g.n + 1)) ℂ :
         Set (Matrix (Fin (g.n + 1)) (Fin (g.n + 1)) ℂ)))
     infer_instance
   letI : SecondCountableTopology g.image := by
     change SecondCountableTopology (↥(g.image : Set (UnitaryRepresentation g.n)))
     infer_instance
-  letI : BorelSpace g.image := by
-    change BorelSpace (↥(g.image : Set (UnitaryRepresentation g.n)))
-    infer_instance
+  -- PublicWilson already equips g.image with its own Borel measure space.
+  -- Keep that precise measurable-space instance throughout.
   letI : Countable (TransferSpatialSite s × SpaceAxis) := inferInstance
   letI : SecondCountableTopology (TransferSpatialLinks g s) := inferInstance
   letI : BorelSpace (TransferSpatialLinks g s) := Pi.borelSpace
@@ -86,8 +78,8 @@ theorem transferOrthonormal_countable {H I : Type*}
     by_contra! h
     have hp : ‖v i-v j‖^2 < (1 : ℝ)^2 :=
       pow_lt_pow_left₀ h (norm_nonneg _) (by decide : (2 : ℕ) ≠ 0)
+    rw [hs, one_pow] at hp
     norm_num at hp
-    linarith only [hs, hp]
   have hdis : Pairwise (Function.onFun Disjoint S) := by
     intro i j hij
     change Disjoint (S i) (S j)
