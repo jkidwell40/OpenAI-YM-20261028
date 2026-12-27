@@ -4,6 +4,7 @@ import Mathlib.MeasureTheory.Integral.Bochner.ContinuousLinearMap
 /-!
 # Stage 9F — Actual public Wilson moments in time-layer variables
 
+Fix 2: explicit matrix membership reduction, correctly indented.
 Fix 1: explicit matrix compactness and zeta reduction of time-layer binders.
 Candidate after verified Stage 9E, commit
 2efb9c286f758005960210f8ec21998c29058b1e (496 audited reports).
@@ -177,9 +178,9 @@ private theorem transferPublicUnitary_compact (n : ℕ) :
     exact isClosed_eq hcont continuous_const
   have hsub : (Matrix.unitaryGroup I ℂ : Set (Matrix I I ℂ)) ⊆ K := by
     intro U hU
-        change ∀ i : I, i ∈ (Set.univ : Set I) →
+    change (∀ i : I, i ∈ (Set.univ : Set I) →
       ∀ j : I, j ∈ (Set.univ : Set I) →
-        dist (U i j) (0 : ℂ) ≤ 1
+        dist (U i j) (0 : ℂ) ≤ 1)
     intro i hi j hj
     rw [dist_zero_right]
     exact entry_norm_bound_of_unitary hU i j
