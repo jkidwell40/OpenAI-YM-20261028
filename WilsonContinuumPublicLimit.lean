@@ -107,14 +107,14 @@ theorem anchored_le_of_seed (S : WilsonPublicAnchoredSample C N p)
   have heta : 0 ≤ eta := (Real.exp_pos _).le
   have hr : 0 ≤ r := (Real.exp_pos _).le
   have he0 : eta*(1+S.Q0) ≤ e :=
-    mul_le_mul_of_nonneg_left (add_le_add_left h0 1) heta
+    mul_le_mul_of_nonneg_left (add_le_add (le_refl (1 : ℝ)) h0) heta
   have he1 : eta*(1+S.Q1) ≤ e :=
-    mul_le_mul_of_nonneg_left (add_le_add_left h1 1) heta
+    mul_le_mul_of_nonneg_left (add_le_add (le_refl (1 : ℝ)) h1) heta
   have he2 : eta*(1+S.Q2) ≤ e :=
-    mul_le_mul_of_nonneg_left (add_le_add_left h2 1) heta
+    mul_le_mul_of_nonneg_left (add_le_add (le_refl (1 : ℝ)) h2) heta
   change S.E1-S.E2 ≤ (S.E0+e)*r+e+e
   exact h.trans (add_le_add (add_le_add
-    (mul_le_mul_of_nonneg_right (add_le_add_left he0 S.E0) hr) he1) he2)
+    (mul_le_mul_of_nonneg_right (add_le_add (le_refl S.E0) he0) hr) he1) he2)
 
 end WilsonPublicAnchoredSample
 
@@ -166,7 +166,7 @@ theorem wilsonPublicAnchored_limit
   have hRight : Tendsto
       (fun i => (Aseq i+error i)*Real.exp (-m*elapsed i)+error i+error i)
       atTop (𝓝 (A*Real.exp (-m*t))) := by
-    simpa only [add_zero] using (((hA.add he).mul hExp).add he).add he
+    simpa only [add_zero, Function.comp_def] using (((hA.add he).mul hExp).add he).add he
   exact le_of_tendsto_of_tendsto' (hX.sub hY) hRight hb
 
 /-- Analytic realization target on the SAME selected hierarchy.
