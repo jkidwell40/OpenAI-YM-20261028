@@ -177,10 +177,11 @@ private theorem transferPublicUnitary_compact (n : ℕ) :
     exact isClosed_eq hcont continuous_const
   have hsub : (Matrix.unitaryGroup I ℂ : Set (Matrix I I ℂ)) ⊆ K := by
     intro U hU
-    change U ∈ Set.univ.pi (fun _ : I =>
-      Set.univ.pi (fun _ : I => Metric.closedBall (0 : ℂ) 1))
-    simp only [Set.mem_univ_pi, Metric.mem_closedBall, dist_zero_right]
-    intro i j
+        change ∀ i : I, i ∈ (Set.univ : Set I) →
+      ∀ j : I, j ∈ (Set.univ : Set I) →
+        dist (U i j) (0 : ℂ) ≤ 1
+    intro i hi j hj
+    rw [dist_zero_right]
     exact entry_norm_bound_of_unitary hU i j
   change CompactSpace (↥(Matrix.unitaryGroup I ℂ : Set (Matrix I I ℂ)))
   exact isCompact_iff_compactSpace.mp (hK.of_isClosed_subset hc hsub)
