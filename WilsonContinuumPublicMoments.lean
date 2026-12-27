@@ -4,6 +4,7 @@ import Mathlib.MeasureTheory.Integral.Bochner.ContinuousLinearMap
 /-!
 # Stage 9F — Actual public Wilson moments in time-layer variables
 
+Fix 1: explicit matrix compactness and zeta reduction of time-layer binders.
 Candidate after verified Stage 9E, commit
 2efb9c286f758005960210f8ec21998c29058b1e (496 audited reports).
 
@@ -153,6 +154,37 @@ theorem wilsonPublicIntegral_eq_markedSpatial {g : GaugeGroup}
 
 /-! ## The marks are the actual public ones, continuous at each cutoff -/
 
+/-- The unitary matrices form a closed subset of the compact product
+of closed complex unit disks. This supplies compactness without
+assuming any additional property of the public gauge group. -/
+private theorem transferPublicUnitary_compact (n : ℕ) :
+    CompactSpace (UnitaryRepresentation n) := by
+  classical
+  let I := Fin (n+1)
+  let K : Set (Matrix I I ℂ) :=
+    Set.univ.pi (fun _ : I => Set.univ.pi (fun _ : I => Metric.closedBall (0 : ℂ) 1))
+  have hK : IsCompact K := by
+    exact isCompact_univ_pi (fun _ : I =>
+      isCompact_univ_pi (fun _ : I => isCompact_closedBall (0 : ℂ) 1))
+  have hc : IsClosed (Matrix.unitaryGroup I ℂ : Set (Matrix I I ℂ)) := by
+    have heq : (Matrix.unitaryGroup I ℂ : Set (Matrix I I ℂ)) =
+        {U : Matrix I I ℂ | U * star U = 1} := by
+      ext U
+      exact Matrix.mem_unitaryGroup_iff
+    rw [heq]
+    have hcont : Continuous (fun U : Matrix I I ℂ => U * star U) :=
+      continuous_id.mul continuous_star
+    exact isClosed_eq hcont continuous_const
+  have hsub : (Matrix.unitaryGroup I ℂ : Set (Matrix I I ℂ)) ⊆ K := by
+    intro U hU
+    change U ∈ Set.univ.pi (fun _ : I =>
+      Set.univ.pi (fun _ : I => Metric.closedBall (0 : ℂ) 1))
+    simp only [Set.mem_univ_pi, Metric.mem_closedBall, dist_zero_right]
+    intro i j
+    exact entry_norm_bound_of_unitary hU i j
+  change CompactSpace (↥(Matrix.unitaryGroup I ℂ : Set (Matrix I I ℂ)))
+  exact isCompact_iff_compactSpace.mp (hK.of_isClosed_subset hc hsub)
+
 private theorem transferPublicGauge_secondCountable (g : GaugeGroup) :
     SecondCountableTopology g.image := by
   letI : SecondCountableTopology (Matrix (Fin (g.n+1)) (Fin (g.n+1)) ℂ) :=
@@ -175,6 +207,7 @@ theorem wilsonPublicMoment_mark_regular {g : GaugeGroup}
   letI : SecondCountableTopology g.image := transferPublicGauge_secondCountable g
   letI : Countable (Site l × Axis) := inferInstance
   letI : OpensMeasurableSpace (Configuration g l) := Pi.opensMeasurableSpace
+  letI : CompactSpace (UnitaryRepresentation g.n) := transferPublicUnitary_compact g.n
   letI : CompactSpace g.image := isCompact_iff_compactSpace.mp g.imageClosed.isCompact
   letI : CompactSpace (Configuration g l) := inferInstance
   have hc : Continuous (fun U => ∏ i, C.insertion N p (v i) (x i) U) :=
@@ -234,7 +267,9 @@ theorem wilsonPublicInsertion_timeLocal {g : GaugeGroup} (C : WilsonFamily g)
   classical
   obtain ⟨stencil,hstencil⟩ := hReg.localSupport v
   refine ⟨stencil,?_⟩
-  intro N p x A A' H H' hA hH
+  intro N p x
+  dsimp only
+  intro A A' H H' hA hH
   apply hstencil N p x (transferAssemble A H) (transferAssemble A' H')
   intro e he _
   have ht : e.1 timeAxis ∈ stencil.image (fun z =>
