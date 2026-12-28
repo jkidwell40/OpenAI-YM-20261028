@@ -160,4 +160,9 @@ structure Paid {p : Sheet G} {w : Rolls p} {T : Protection w} {W : Delays T} {Y 
   run (j : ℕ) : p.first ≤ j → ∃ k : ℕ,
     B.readyHere j ≤ a.S.scale k ∧ B.window j (a.S.scale k) ≤ k ∧
       ∀ i : ℕ, k-B.window j (a.S.scale k) ≤ i → i ≤ k+B.window j (a.S.scale k) → a.clock.J i=j
+  /-- Retain the literal arithmetic period schedule constructed by
+  Program.book in Wait.ready. The weaker minimum-length receipt
+  alone cannot justify a dyadic extraction. -/
+  periodFormula : ∃ M : ℕ, ∀ i : ℕ, (a.S.period i).val = 4 * (M + i + 1)
+
 end YM.RG.Supply
