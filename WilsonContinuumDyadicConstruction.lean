@@ -70,9 +70,14 @@ theorem wilsonDyadicRequestedPeriod {g : GaugeGroup}
     (hM : ∀ i : ℕ, (C.period i).val = 4*(M+i+1)) :
     C.period (wilsonDyadicRequestedIndex M a k) =
       C.period a * (2 : ℕ+)^k := by
-  apply Subtype.ext
-  rw [hM (wilsonDyadicRequestedIndex M a k), PNat.mul_coe,
-      hM a, wilsonDyadicTwoPow_val, wilsonDyadicRequestedIndex_add] <;> ring
+  have hval : (C.period (wilsonDyadicRequestedIndex M a k)).val =
+      (C.period a * (2 : ℕ+)^k).val := by
+    calc
+      _ = 4*(M+wilsonDyadicRequestedIndex M a k+1) := hM _
+      _ = 4*((M+a+1)*(2 : ℕ)^k) := by rw [wilsonDyadicRequestedIndex_add]
+      _ = (4*(M+a+1))*(2 : ℕ)^k := by ring
+      _ = _ := by rw [PNat.mul_coe, hM a, wilsonDyadicTwoPow_val]
+  exact Subtype.ext hval
 
 /-- The exact period geometry of the actual chosen funded Run,
 not of another family satisfying the same public existence statement. -/
