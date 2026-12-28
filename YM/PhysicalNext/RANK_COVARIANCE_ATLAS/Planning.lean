@@ -73,7 +73,7 @@ variable (O : HaarBudget G)
 fact that these numerical calls are allowed on this B. The *single* actual
 call at all matching costs from all branches must still be produced. -/
 lemma retains_budget {W F : Wait Z} {A : Levels G} (hs : F.minLength ≤ W.minLength) (h : ∀ i,F.readyHere i ≤ W.readyHere i ∧ ∀ s,F.window i s≤ W.window i s) (hp : Paid W A) : Paid F A := by
-  refine ⟨hp.kernel,hp.bar,hp.stage,hp.firstZero,hp.firstOne,hp.lengths,hp.theta,hp.pays,hp.paysHigher,fun i=> hs.trans (hp.periods i),hp.volume,?_⟩
+  refine ⟨hp.kernel,hp.bar,hp.stage,hp.firstZero,hp.firstOne,hp.lengths,hp.theta,hp.pays,hp.paysHigher,fun i=> hs.trans (hp.periods i),hp.volume,?_,hp.periodFormula⟩
   intro j hj; obtain ⟨k,h₁,h₂,h₃⟩:=hp.run j hj; have hf:= (h j).2 (A.S.scale k); exact ⟨k,(h j).1.trans h₁,hf.trans h₂,fun i hi hi'=> h₃ i (by omega) (by omega)⟩
 
 
