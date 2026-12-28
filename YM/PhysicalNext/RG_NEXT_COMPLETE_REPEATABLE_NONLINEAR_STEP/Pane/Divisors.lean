@@ -107,7 +107,7 @@ theorem Wait.engine : ∃ a : Levels G, Paid B a ∧ AsDivisors a.S := by
         change Real.log ((A.schedule.block i).val:ℝ)/ A.schedule.scale i ≤ ((A.J (i+1):ℝ))⁻¹
         rw [e,div_le_iff₀ h.2.2.1]; exact h.2.2.2.1 }
   refine ⟨⟨A,hb,A.blocks_go p.has⟩, ⟨rfl,rfl,rfl,by change p.first+E.J 0=_; rw [E.starts,Nat.add_zero],
-    by change p.first+E.J 1=_; rw [E.one,Nat.add_zero],rfl,rfl,?_,?_,?_,fun m i => (vol m i).1,?_⟩,?_⟩
+    by change p.first+E.J 1=_; rw [E.one,Nat.add_zero],rfl,rfl,?_,?_,?_,fun m i => (vol m i).1,?_,⟨M, fun i => rfl⟩⟩,?_⟩
   · intro m; change W.betaEntry (A.J (m+1)) ≤ A.hatBeta m
     by_cases he : E.J (m+1)=0
     · have hx : A.J (m+1)=p.first := by change p.first+E.J (m+1)=_; rw [he,Nat.add_zero]
