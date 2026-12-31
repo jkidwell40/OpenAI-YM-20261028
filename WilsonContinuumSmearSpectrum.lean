@@ -6,6 +6,9 @@ import YM.EveryPhase.Extension
 # Stage 9S — Native phase-resolved spectral identification
 
 Source baseline: b5d588f3f80a5761a450b381c746269a462845b0.
+Fix 1 for CI commit 02a5281dbbe01985ec639876b8649b9d6be0323e:
+explicitly bind the existing Completed witness, commute complex scalars,
+and prove the zero-function continuity base cases.
 The public Wilson limits use the *unselected* Euclidean table; the
 public Wightman theory is the selected actor. Rather than identify
 these two distinct quantities, establish the barycenter identity for
@@ -67,17 +70,18 @@ theorem voiceHeat_single_single (V : Chamber T YM.timeAxis) (s : ℝ≥0)
       starRingEnd ℂ c * (d * wordHeat V s a b) := by
   simp only [voiceHeat, wordHeat, Kernel.Gram.stems,
     Finsupp.linearCombination_single, map_smul, inner_smul_left, inner_smul_right]
+  ring
 
 end Word
 
 section Phases
 variable {G : YM.Gauge} {C : YM.Family G} {S : YM.Table C.book}
     {f : Extraction.Order} {F : Final C f S}
-    (A : EveryPhase.Almanac F) (H : EveryPhase.Completed F A)
+    (A : EveryPhase.Almanac F)
 
 /-- The phase mixture gives the actual unselected word heat pairing.
 Continuity is on the whole character space, not just almost everywhere. -/
-theorem wordHeat_barycenter (s : ℝ≥0) (a b : Future C.book YM.timeAxis) :
+theorem wordHeat_barycenter (H : EveryPhase.Completed F A) (s : ℝ≥0) (a b : Future C.book YM.timeAxis) :
     Continuous (fun i => wordHeat (A.chambers i) s a b) ∧
     (∫ i, wordHeat (A.chambers i) s a b ∂F.α.space.μ) =
       wordHeat F.α.room s a b := by
@@ -97,13 +101,13 @@ theorem wordHeat_barycenter (s : ℝ≥0) (a b : Future C.book YM.timeAxis) :
 
 /-- Extend the same barycenter identity to all finite complex OS
 polynomials. No choices of polynomial depend on the character. -/
-theorem voiceHeat_barycenter (s : ℝ≥0) (a b : Voice C.book YM.timeAxis) :
+theorem voiceHeat_barycenter (H : EveryPhase.Completed F A) (s : ℝ≥0) (a b : Voice C.book YM.timeAxis) :
     Continuous (fun i => voiceHeat (A.chambers i) s a b) ∧
     (∫ i, voiceHeat (A.chambers i) s a b ∂F.α.space.μ) =
       voiceHeat F.α.room s a b := by
   haveI := F.phase.phase.decomposition.normalized
   induction a using Finsupp.induction_linear with
-  | zero => simp [voiceHeat]
+  | zero => simp [voiceHeat, continuous_const]
   | add a c ha hc =>
     simp only [voiceHeat_add_left]
     refine ⟨ha.1.add hc.1, ?_⟩
@@ -114,7 +118,7 @@ theorem voiceHeat_barycenter (s : ℝ≥0) (a b : Voice C.book YM.timeAxis) :
         (HasCompactSupport.of_compactSpace _)), ha.2, hc.2]
   | single a c =>
     induction b using Finsupp.induction_linear with
-    | zero => simp [voiceHeat]
+    | zero => simp [voiceHeat, continuous_const]
     | add b d hb hd =>
       simp only [voiceHeat_add_right]
       refine ⟨hb.1.add hd.1, ?_⟩
@@ -141,7 +145,7 @@ theorem attachment_left_inverse (i : F.α.space.X) (x : (A.actors i).operators.H
   DFunLike.congr_fun ((A.J i).norm_map_iff_adjoint_comp_self.mp (A.links i).acts.scale) x
 
 /-- Surjectivity identifies the inverse on the entire OS chamber. -/
-theorem voiceState_attached (i : F.α.space.X) (a : Voice C.book YM.timeAxis) :
+theorem voiceState_attached (H : EveryPhase.Completed F A) (i : F.α.space.X) (a : Voice C.book YM.timeAxis) :
     A.J i (voiceState A i a) = (A.chambers i).GNS.stems a := by
   obtain ⟨x,hx⟩ := H.into_onto i ((A.chambers i).GNS.stems a)
   unfold voiceState
@@ -156,7 +160,7 @@ theorem voiceState_dense (i : F.α.space.X) :
   exact hs.denseRange.comp (A.chambers i).GNS.whole (A.J i).adjoint.continuous
 
 /-- The actual native PVM diagonal, via the all-character attachment. -/
-theorem voiceHeat_eq_nativeSpectrum (i : F.α.space.X) (s : ℝ≥0)
+theorem voiceHeat_eq_nativeSpectrum (H : EveryPhase.Completed F A) (i : F.α.space.X) (s : ℝ≥0)
     (a : Voice C.book YM.timeAxis) :
     voiceHeat (A.chambers i) s a a =
       (↑(∫ p, EveryPhase.boltz s p ∂(A.actors i).momentum.diagonal (voiceState A i a)) : ℂ) := by
@@ -196,7 +200,7 @@ theorem publicLaplace_eq_nativeIntegral {G : YM.Gauge} {L : YM.Register G}
 section Public
 variable {G : YM.Gauge} {C : YM.Family G} {S : YM.Table C.book}
     {f : Extraction.Order} {F : Final C f S}
-    (A : EveryPhase.Almanac F) (H : EveryPhase.Completed F A)
+    (A : EveryPhase.Almanac F)
 
 /-- Exact public Laplace functional of the phase actor, on the associated
 native dense state. This is the existing Stage 9D functional. -/
@@ -204,7 +208,7 @@ def phaseLaplace (i : F.α.space.X) (s : ℝ≥0) (a : Voice C.book YM.timeAxis)
   continuumUncenteredLaplace ((view (A.actors i)).energyMomentum.diagonal (voiceState A i a))
     YangMills.time (s : ℝ)
 
-theorem voiceHeat_eq_phaseLaplace (i : F.α.space.X) (s : ℝ≥0)
+theorem voiceHeat_eq_phaseLaplace (H : EveryPhase.Completed F A) (i : F.α.space.X) (s : ℝ≥0)
     (a : Voice C.book YM.timeAxis) :
     voiceHeat (A.chambers i) s a a = (phaseLaplace A i s a : ℂ) := by
   unfold phaseLaplace
@@ -217,7 +221,7 @@ equals the average of the actual PUBLIC spectral diagonals.
 The same polynomial a determines the same phase state at every time.
 No claim is made that the average equals its value at the selected
 character. -/
-theorem phaseLaplace_barycenter (s : ℝ≥0) (a : Voice C.book YM.timeAxis) :
+theorem phaseLaplace_barycenter (H : EveryPhase.Completed F A) (s : ℝ≥0) (a : Voice C.book YM.timeAxis) :
     Continuous (fun i => phaseLaplace A i s a) ∧
     (∫ i, phaseLaplace A i s a ∂F.α.space.μ) =
       (voiceHeat F.α.room s a a).re := by
@@ -236,7 +240,7 @@ theorem phaseLaplace_barycenter (s : ℝ≥0) (a : Voice C.book YM.timeAxis) :
 
 /-- The exact average relation for the difference of two times, the
 quantity whose finite-volume bound cancels the vacuum atom. -/
-theorem phaseLaplace_difference_barycenter (s t : ℝ≥0) (a : Voice C.book YM.timeAxis) :
+theorem phaseLaplace_difference_barycenter (H : EveryPhase.Completed F A) (s t : ℝ≥0) (a : Voice C.book YM.timeAxis) :
     Continuous (fun i => phaseLaplace A i s a - phaseLaplace A i t a) ∧
     (∫ i, (phaseLaplace A i s a - phaseLaplace A i t a) ∂F.α.space.μ) =
       (voiceHeat F.α.room s a a).re - (voiceHeat F.α.room t a a).re := by
