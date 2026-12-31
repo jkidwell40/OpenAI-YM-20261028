@@ -68,6 +68,10 @@ theorem reflectedProduct (h : C.Makes) (N p r : ℕ)
 end NativeReflection
 
 section LinkReflection
+-- On a cube, rectangular coordinates are definitionally homogeneous.
+-- Make that fact available to typeclass search in this section only.
+attribute [local reducible] cubeSides
+
 variable {g : GaugeGroup} {l : ℕ+}
 
 /-- Pure Euclidean time reflection followed by a literal time shift. -/
@@ -89,9 +93,10 @@ theorem mirrorAffine_join (b t : TransferTimeIndex (cubeSides l))
         (transferJoinSite (s := cubeSides l) t x) j.castSucc =
         (transferJoinSite (s := cubeSides l) t x) j.castSucc := by
       simp [YM.Signed.act, YM.Signed.mirror, hj]
-    change (YM.Signed.mirror YM.timeAxis).act (R := ZMod l.val)
-        (transferJoinSite (s := cubeSides l) t x) j.castSucc +
-        (transferJoinSite (s := cubeSides l) b 0) j.castSucc =
+    change @HAdd.hAdd (ZMod l.val) (ZMod l.val) (ZMod l.val) inferInstance
+        ((YM.Signed.mirror YM.timeAxis).act (R := ZMod l.val)
+          (transferJoinSite (s := cubeSides l) t x) j.castSucc)
+        ((transferJoinSite (s := cubeSides l) b 0) j.castSucc) =
         (transferJoinSite (s := cubeSides l) (b-t) x) j.castSucc
     simp only [ha, transferJoinSite_space, Pi.zero_apply, add_zero]
 
@@ -129,14 +134,18 @@ theorem mirrorTemporalLayers (b t : TransferTimeIndex (cubeSides l))
       (YM.Signed.mirror YM.timeAxis) = YM.Lattice.negDir YM.timeAxis := by
     simp [YM.Lattice.posDir, YM.Lattice.negDir, YM.Lattice.Step.rotate,
       YM.Signed.mirror]
-  have hsite : transferJoinSite (s := cubeSides l) (b-t) x -
-      YM.Lattice.step (S := ZMod l.val) YM.timeAxis =
+  have hsite : @HSub.hSub (YM.Four (ZMod l.val)) (YM.Four (ZMod l.val))
+      (YM.Four (ZMod l.val)) inferInstance
+      (transferJoinSite (s := cubeSides l) (b-t) x)
+      (YM.Lattice.step (S := ZMod l.val) YM.timeAxis) =
       transferJoinSite (s := cubeSides l) (b-t-1) x := by
     have hh := transferJoinSite_timeStep (s := cubeSides l) (b-t-1) x
     rw [show b-t-1+1 = b-t by ring] at hh
     change transferJoinSite (s := cubeSides l) (b-t) x =
-      transferJoinSite (s := cubeSides l) (b-t-1) x +
-        YM.Lattice.step (S := ZMod l.val) YM.timeAxis at hh
+      @HAdd.hAdd (YM.Four (ZMod l.val)) (YM.Four (ZMod l.val))
+        (YM.Four (ZMod l.val)) inferInstance
+        (transferJoinSite (s := cubeSides l) (b-t-1) x)
+        (YM.Lattice.step (S := ZMod l.val) YM.timeAxis) at hh
     exact (eq_sub_iff_add_eq.mpr hh.symm).symm
   unfold transferTemporalLayers YM.Lattice.pull
   rw [hdir, YM.Lattice.Step.neg_read]
@@ -270,7 +279,8 @@ theorem fillBlock_read (σ : Fin (k+1) → TransferTimeIndex s)
     have ht : ∃ j, σ j = x timeAxis := by
       change (if timeAxis = timeAxis then ∃ j, σ j = x timeAxis
         else x timeAxis = b ∨ ∃ j, σ j = x timeAxis) at h
-      simpa only [if_pos rfl] using h
+      rw [if_pos (show timeAxis = timeAxis from rfl)] at h
+      exact h
     change fillBlock σ b (nativeBlockData σ b U) (x,Fin.last 3) = U (x,timeAxis)
     simp only [fillBlock, transferAssemble, Fin.lastCases_last]
     rw [fillTemporal_read σ b (x timeAxis) U ht] <;>
