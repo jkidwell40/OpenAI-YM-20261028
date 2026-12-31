@@ -9,6 +9,8 @@ Source baseline: b5d588f3f80a5761a450b381c746269a462845b0.
 Fix 1 for CI commit 02a5281dbbe01985ec639876b8649b9d6be0323e:
 explicitly bind the existing Completed witness, commute complex scalars,
 and prove the zero-function continuity base cases.
+Fix 2 for CI commit 0d316beb8d5ebccd6047502d8a969034a6951d96:
+use the RCLike real-part projection explicitly in the integral proof.
 The public Wilson limits use the *unselected* Euclidean table; the
 public Wightman theory is the selected actor. Rather than identify
 these two distinct quantities, establish the barycenter identity for
@@ -235,8 +237,13 @@ theorem phaseLaplace_barycenter (H : EveryPhase.Completed F A) (s : ℝ≥0) (a 
           (fun i => phaseLaplace A i s a) from funext he]
     exact Complex.continuous_re.comp h.1
   · simp_rw [← he]
-    rw [integral_re (h.1.integrable_of_hasCompactSupport (μ := F.α.space.μ)
-      (HasCompactSupport.of_compactSpace _)), h.2]
+    change (∫ i, RCLike.re (voiceHeat (A.chambers i) s a a) ∂F.α.space.μ) =
+      RCLike.re (voiceHeat F.α.room s a a)
+    calc
+      _ = RCLike.re (∫ i, voiceHeat (A.chambers i) s a a ∂F.α.space.μ) :=
+        integral_re (h.1.integrable_of_hasCompactSupport (μ := F.α.space.μ)
+          (HasCompactSupport.of_compactSpace _))
+      _ = _ := congrArg (fun z : ℂ => RCLike.re z) h.2
 
 /-- The exact average relation for the difference of two times, the
 quantity whose finite-volume bound cancels the vacuum atom. -/
