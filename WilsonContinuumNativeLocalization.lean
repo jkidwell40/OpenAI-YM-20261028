@@ -1,4 +1,4 @@
-Add natimport WilsonContinuumPhaseDecay
+import WilsonContinuumPhaseDecay
 
 /-!
 # Stage 9U — Actual native reflection and finite open-block localization
@@ -342,4 +342,3 @@ end YangMills
 #print axioms YangMills.WilsonNativeLocalization.fillBlock_measurable
 #print axioms YangMills.WilsonNativeLocalization.fillBlock_read
 #print axioms YangMills.WilsonNativeLocalization.nativeProduct_localizes
-ive insertion reflection and local block realization
