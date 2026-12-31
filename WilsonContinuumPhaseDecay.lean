@@ -139,8 +139,11 @@ theorem anchoredDifference_slow_lower (μ : Measure X) [IsFiniteMeasure μ]
   have his := anchoredKernel_integrable μ E hE s u hs hu
   have hb := integral_mono ((hit.sub (hi0.const_mul (Real.exp (-δ*t)))).const_mul
       (Real.exp (-δ*s))) his (anchoredKernel_slow_lower E δ t s u ht hs hu)
-  rw [integral_const_mul, integral_sub hit (hi0.const_mul (Real.exp (-δ*t))),
-    integral_const_mul] at hb
+  rw [integral_const_mul] at hb
+  change Real.exp (-δ*s) *
+      (∫ x, anchoredKernel E t u x - Real.exp (-δ*t)*anchoredKernel E 0 u x ∂μ) ≤
+    ∫ x, anchoredKernel E s u x ∂μ at hb
+  rw [integral_sub hit (hi0.const_mul (Real.exp (-δ*t))), integral_const_mul] at hb
   rw [anchoredDifference_eq_integral μ E hE t u ht hu,
     anchoredDifference_eq_integral μ E hE 0 u (by norm_num) hu,
     anchoredDifference_eq_integral μ E hE s u hs hu]
@@ -225,7 +228,7 @@ def MixedVoiceDecay (m : ℝ) : Prop :=
 
 theorem phaseDifference_eq_anchored (a : Voice C.book YM.timeAxis)
     (t u : ℝ≥0) (i : F.α.space.X) :
-    phaseDifference A a t u =
+    phaseDifference A a t u i =
       anchoredDifference ((view (A.actors i)).energyMomentum.diagonal (voiceState A i a))
         YangMills.time (t:ℝ) (u:ℝ) := by
   simp [phaseDifference, phaseLaplace, anchoredDifference]
@@ -291,7 +294,10 @@ theorem phaseEnergyGap_of_mixedDecay (H : EveryPhase.Completed F A)
   have hbound' : phaseDifference A a tt uu i ≤
       phaseLaplace A i 1 a * Real.exp (-(m/2)*(tt:ℝ)) :=
     hbound.trans_eq (mul_comm _ _)
-  simpa [phaseDifference, phaseLaplace, tt, uu] using hbound'
+  have htcast : (tt : ℝ) = t := rfl
+  have hucast : (uu : ℝ) = u := rfl
+  simpa only [phaseDifference_eq_anchored, anchoredDifference, phaseLaplace,
+    NNReal.coe_one, htcast, hucast] using hbound'
 
 /-- The original Lorentz bridge now gives the invariant mass gap of
 every actual phase actor, conditional ONLY on mixed exponential decay
@@ -309,7 +315,10 @@ F.action. No substitution of another reconstructed theory. -/
 theorem selectedMassGap_of_mixedDecay (H : EveryPhase.Completed F A)
     (m : ℝ) (hm : 0 < m) (hMix : MixedVoiceDecay (F := F) m) :
     (view F.action).HasMassGap := by
-  simpa only [A.baseR] using phaseMassGap_of_mixedDecay A H m hm hMix F.α.atPoint
+  have h := phaseMassGap_of_mixedDecay A H m hm hMix F.α.atPoint
+  have he : (view (A.actors F.α.atPoint)).HasMassGap = (view F.action).HasMassGap :=
+    congrArg (fun W : YM.Boundary.Wightman S => (view W).HasMassGap) A.baseR
+  exact Eq.mp he h
 
 /-- Discharge the all-character reconstruction certificate using the
 original construction theorem. This endpoint concerns the actual
