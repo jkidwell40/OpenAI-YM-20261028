@@ -1,4 +1,4 @@
-import WilsonContinuumPhaseDecay
+Add natimport WilsonContinuumPhaseDecay
 
 /-!
 # Stage 9U — Actual native reflection and finite open-block localization
@@ -58,9 +58,12 @@ theorem reflectedProduct (h : C.Makes) (N p r : ℕ)
       (YM.Lattice.affine (YM.Signed.mirror a) b (x j)) U) =
     star (∏ j, C.seen (N := N) (p := p) (v j) (x j)
       (YM.Lattice.pull (YM.Signed.mirror a) b U)) := by
-  simp only [map_prod]
-  exact Finset.prod_congr rfl (fun j _ =>
-    reflectedInsertion C h N p (v j) (hv j) a (x j) b U)
+  let f : Fin r → ℂ := fun j => C.seen (N := N) (p := p) (v j) (x j)
+    (YM.Lattice.pull (YM.Signed.mirror a) b U)
+  calc
+    _ = ∏ j, star (f j) := Finset.prod_congr rfl (fun j _ =>
+      reflectedInsertion C h N p (v j) (hv j) a (x j) b U)
+    _ = star (∏ j, f j) := (map_prod (starRingEnd ℂ) f Finset.univ).symm
 
 end NativeReflection
 
@@ -70,17 +73,27 @@ variable {g : GaugeGroup} {l : ℕ+}
 /-- Pure Euclidean time reflection followed by a literal time shift. -/
 theorem mirrorAffine_join (b t : TransferTimeIndex (cubeSides l))
     (x : TransferSpatialSite (cubeSides l)) :
-    YM.Lattice.affine (YM.Signed.mirror YM.timeAxis)
+    YM.Lattice.affine (R := ZMod l.val) (YM.Signed.mirror YM.timeAxis)
       (transferJoinSite (s := cubeSides l) b 0)
       (transferJoinSite (s := cubeSides l) t x) =
     transferJoinSite (s := cubeSides l) (b-t) x := by
   funext i
   refine Fin.lastCases ?_ ?_ i
-  · simp [YM.Lattice.affine, YM.Signed.act, YM.Signed.mirror,
-      sub_eq_add_neg, add_comm]
+  · change -(transferJoinSite (s := cubeSides l) t x) timeAxis +
+      (transferJoinSite (s := cubeSides l) b 0) timeAxis =
+      (transferJoinSite (s := cubeSides l) (b-t) x) timeAxis
+    simp only [transferJoinSite_time] <;> ring
   · intro j
     have hj : YM.timeAxis ≠ j.castSucc := (Fin.castSucc_ne_last j).symm
-    simp [YM.Lattice.affine, YM.Signed.act, YM.Signed.mirror, hj]
+    have ha : (YM.Signed.mirror YM.timeAxis).act (R := ZMod l.val)
+        (transferJoinSite (s := cubeSides l) t x) j.castSucc =
+        (transferJoinSite (s := cubeSides l) t x) j.castSucc := by
+      simp [YM.Signed.act, YM.Signed.mirror, hj]
+    change (YM.Signed.mirror YM.timeAxis).act (R := ZMod l.val)
+        (transferJoinSite (s := cubeSides l) t x) j.castSucc +
+        (transferJoinSite (s := cubeSides l) b 0) j.castSucc =
+        (transferJoinSite (s := cubeSides l) (b-t) x) j.castSucc
+    simp only [ha, transferJoinSite_space, Pi.zero_apply, add_zero]
 
 /-- Spatial links are merely reordered by native time reflection. -/
 theorem mirrorSpatialLayers (b t : TransferTimeIndex (cubeSides l))
@@ -96,7 +109,12 @@ theorem mirrorSpatialLayers (b t : TransferTimeIndex (cubeSides l))
       (YM.Signed.mirror YM.timeAxis) = YM.Lattice.posDir i.castSucc := by
     simp [YM.Lattice.posDir, YM.Lattice.Step.rotate, YM.Signed.mirror, hi]
   unfold transferSpatialLayers YM.Lattice.pull
-  rw [hdir, YM.Lattice.Step.pos_read, mirrorAffine_join]
+  rw [hdir, YM.Lattice.Step.pos_read]
+  change U (YM.Lattice.affine (R := ZMod l.val) (YM.Signed.mirror YM.timeAxis)
+      (transferJoinSite (s := cubeSides l) b 0)
+      (transferJoinSite (s := cubeSides l) t x), i.castSucc) =
+    U (transferJoinSite (s := cubeSides l) (b-t) x, i.castSucc)
+  rw [mirrorAffine_join]
 
 /-- A positive temporal link under reflection starts at b-t-1 and
 is inverted. The shift by one is essential for link orientation. -/
@@ -112,13 +130,22 @@ theorem mirrorTemporalLayers (b t : TransferTimeIndex (cubeSides l))
     simp [YM.Lattice.posDir, YM.Lattice.negDir, YM.Lattice.Step.rotate,
       YM.Signed.mirror]
   have hsite : transferJoinSite (s := cubeSides l) (b-t) x -
-      YM.Lattice.step YM.timeAxis =
+      YM.Lattice.step (S := ZMod l.val) YM.timeAxis =
       transferJoinSite (s := cubeSides l) (b-t-1) x := by
     have hh := transferJoinSite_timeStep (s := cubeSides l) (b-t-1) x
     rw [show b-t-1+1 = b-t by ring] at hh
+    change transferJoinSite (s := cubeSides l) (b-t) x =
+      transferJoinSite (s := cubeSides l) (b-t-1) x +
+        YM.Lattice.step (S := ZMod l.val) YM.timeAxis at hh
     exact (eq_sub_iff_add_eq.mpr hh.symm).symm
   unfold transferTemporalLayers YM.Lattice.pull
-  rw [hdir, YM.Lattice.Step.neg_read, mirrorAffine_join, hsite] <;> rfl
+  rw [hdir, YM.Lattice.Step.neg_read]
+  change (U (YM.Lattice.affine (R := ZMod l.val) (YM.Signed.mirror YM.timeAxis)
+      (transferJoinSite (s := cubeSides l) b 0)
+      (transferJoinSite (s := cubeSides l) t x) -
+      YM.Lattice.step (S := ZMod l.val) YM.timeAxis, timeAxis))⁻¹ =
+    (U (transferJoinSite (s := cubeSides l) (b-t-1) x, timeAxis))⁻¹
+  rw [mirrorAffine_join, hsite]
 
 end LinkReflection
 
@@ -189,17 +216,17 @@ theorem fillSpatial_measurable (σ : Fin (k+1) → TransferTimeIndex s)
   apply measurable_pi_lambda
   intro t
   by_cases hb : t = b
-  · simpa only [fillSpatial, if_pos hb] using
+  · simpa only [fillSpatial, if_pos hb, Function.comp_def] using
       (measurable_snd.comp measurable_fst :
         Measurable (fun q : WilsonOpenBlockData g s k => q.1.2))
   · by_cases h : ∃ j, σ j = t
     · simp only [fillSpatial, if_neg hb, dif_pos h]
       generalize Classical.choose h = j
       refine Fin.cases ?_ (fun i => ?_) j
-      · simpa only [Fin.cases_zero] using
+      · simpa only [Fin.cases_zero, Function.comp_def] using
           (measurable_fst.comp measurable_fst :
             Measurable (fun q : WilsonOpenBlockData g s k => q.1.1))
-      · simpa only [Fin.cases_succ] using
+      · simpa only [Fin.cases_succ, Function.comp_def] using
           ((measurable_pi_apply i).comp (measurable_fst.comp measurable_snd) :
             Measurable (fun q : WilsonOpenBlockData g s k => q.2.1 i))
     · simpa only [fillSpatial, if_neg hb, dif_neg h] using
@@ -211,7 +238,7 @@ theorem fillTemporal_measurable (σ : Fin (k+1) → TransferTimeIndex s) :
   apply measurable_pi_lambda
   intro t
   by_cases h : ∃ j, σ j = t
-  · simpa only [fillTemporal, dif_pos h] using
+  · simpa only [fillTemporal, dif_pos h, Function.comp_def] using
       ((measurable_pi_apply (Classical.choose h)).comp (measurable_snd.comp measurable_snd) :
         Measurable (fun q : WilsonOpenBlockData g s k => q.2.2 (Classical.choose h)))
   · simpa only [fillTemporal, dif_neg h] using
@@ -239,7 +266,12 @@ theorem fillBlock_read (σ : Fin (k+1) → TransferTimeIndex s)
   revert h
   refine Fin.lastCases ?_ (fun j => ?_) i
   · intro h
-    have ht : ∃ j, σ j = x timeAxis := by simpa [EdgeCovered] using h
+    change EdgeCovered σ b (x,timeAxis) at h
+    have ht : ∃ j, σ j = x timeAxis := by
+      change (if timeAxis = timeAxis then ∃ j, σ j = x timeAxis
+        else x timeAxis = b ∨ ∃ j, σ j = x timeAxis) at h
+      simpa only [if_pos rfl] using h
+    change fillBlock σ b (nativeBlockData σ b U) (x,Fin.last 3) = U (x,timeAxis)
     simp only [fillBlock, transferAssemble, Fin.lastCases_last]
     rw [fillTemporal_read σ b (x timeAxis) U ht] <;>
       simp only [transferTemporalLayers, transferJoinSite_split]
@@ -310,3 +342,4 @@ end YangMills
 #print axioms YangMills.WilsonNativeLocalization.fillBlock_measurable
 #print axioms YangMills.WilsonNativeLocalization.fillBlock_read
 #print axioms YangMills.WilsonNativeLocalization.nativeProduct_localizes
+ive insertion reflection and local block realization
