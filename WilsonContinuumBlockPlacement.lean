@@ -102,6 +102,8 @@ theorem join_timeTranslate (t b : ZMod l.val) (x : TransferSpatialSite (cubeSide
       (transferJoinSite (s := cubeSides l) b 0) timeAxis =
       (transferJoinSite (s := cubeSides l) (t+b) x) timeAxis
     simp only [transferJoinSite_time]
+    change (t+b : ZMod l.val) = t+b
+    rfl
   · change @HAdd.hAdd (ZMod l.val) (ZMod l.val) (ZMod l.val) inferInstance
         ((transferJoinSite (s := cubeSides l) t x) j.castSucc)
         ((transferJoinSite (s := cubeSides l) b 0) j.castSucc) =
@@ -122,15 +124,30 @@ theorem linearBlockData_translate (k : ℕ) (b : ZMod l.val)
     funext e
     rcases e with ⟨x,i⟩
     unfold transferSpatialLayers YM.Lattice.translate
-    rw [join_timeTranslate]
+    rw [join_timeTranslate] <;> rfl
   have hT (t : ZMod l.val) :
       transferTemporalLayers (s := cubeSides l)
         (YM.Lattice.translate (transferJoinSite (s := cubeSides l) b 0) U) t =
       transferTemporalLayers (s := cubeSides l) U (t+b) := by
     funext x
     unfold transferTemporalLayers YM.Lattice.translate
-    rw [join_timeTranslate]
-  simp only [nativeBlockData, linearBlockTimes, linearBlockEnd, zero_add, hS, hT, add_comm]
+    rw [join_timeTranslate] <;> rfl
+  simp only [nativeBlockData, linearBlockTimes, linearBlockEnd, hS, hT, add_comm]
+  let S : ZMod l.val → TransferSpatialLinks g (cubeSides l) :=
+    fun t => transferSpatialLayers (s := cubeSides l) U t
+  let T : ZMod l.val → TransferTemporalLinks g (cubeSides l) :=
+    fun t => transferTemporalLayers (s := cubeSides l) U t
+  have hz (t : ZMod l.val) : b + (t+0) = b+t :=
+    congrArg (fun z : ZMod l.val => b+z) (add_zero t)
+  apply Prod.ext
+  · apply Prod.ext
+    · exact congrArg S (hz ((0 : Fin (k+1)).val : ZMod l.val))
+    · exact congrArg S (hz ((k+1 : ℕ) : ZMod l.val))
+  · apply Prod.ext
+    · funext j
+      exact congrArg S (hz (j.succ.val : ZMod l.val))
+    · funext j
+      exact congrArg T (hz (j.val : ZMod l.val))
 
 /-- Reflection of a block based at zero into a block based at b is
 the verified reversal of endpoints, internal slices and temporal links.
@@ -144,10 +161,18 @@ theorem linearBlockData_reflect (k : ℕ) (b : ZMod l.val)
       (nativeBlockData (s := cubeSides (l)) (linearBlockTimes (l := l) k b) (linearBlockEnd (l := l) k b) U) := by
   simp only [nativeBlockData, transferReflectOpenBlock, transferReverseInternal,
     mirrorSpatialLayers, mirrorTemporalLayers, linearBlockTimes, linearBlockEnd, zero_add]
+  let S : ZMod l.val → TransferSpatialLinks g (cubeSides l) :=
+    fun t => transferSpatialLayers (s := cubeSides l) U t
+  let T : ZMod l.val → TransferTemporalLinks g (cubeSides l) :=
+    fun t => transferTemporalLayers (s := cubeSides l) U t
   apply Prod.ext
   · apply Prod.ext
-    · simp
-    · congr 1 <;> ring
+    · exact congrArg S (show b + ((k+1 : ℕ) : ZMod l.val) -
+          ((0 : Fin (k+1)).val : ZMod l.val) =
+          b + ((k+1 : ℕ) : ZMod l.val) by simp)
+    · exact congrArg S (show b + ((k+1 : ℕ) : ZMod l.val) -
+          ((k+1 : ℕ) : ZMod l.val) = b + ((0 : Fin (k+1)).val : ZMod l.val) by
+          simp <;> ring)
   · apply Prod.ext
     · funext j
       have hj : (j.val+1)+ (j.rev.val+1) = k+1 := by
@@ -160,7 +185,7 @@ theorem linearBlockData_reflect (k : ℕ) (b : ZMod l.val)
         simp only [Fin.val_succ, Nat.cast_add, Nat.cast_one] at hc ⊢
         rw [← hc]
         ring
-      rw [ht]
+      exact congrArg S ht
     · funext j
       have hj : j.val + j.rev.val + 1 = k+1 := by
         simp only [Fin.val_rev]
@@ -172,7 +197,7 @@ theorem linearBlockData_reflect (k : ℕ) (b : ZMod l.val)
         simp only [Nat.cast_add, Nat.cast_one] at hc ⊢
         rw [← hc]
         ring
-      rw [ht]
+      exact congrArg (fun t : ZMod l.val => (T t)⁻¹) ht
 
 /-- A single actual monomial mark works at every forward and reversed
 placement of a block of the chosen length. The finite stencil margins
@@ -253,7 +278,10 @@ theorem fourCutData_linear (lengths : Fin 4 → ℕ)
   have hb : e.index ⟨i+1,0⟩ = linearBlockEnd (l := l) (lengths i) (e.index ⟨i,0⟩) := by
     rw [e.boundary, show e.index ⟨i,Fin.last (lengths i)⟩ =
       linearBlockTimes (l := l) (lengths i) (e.index ⟨i,0⟩) (Fin.last (lengths i)) from congrFun ht _]
-    simp only [linearBlockTimes, linearBlockEnd, Fin.val_last, Nat.cast_add, Nat.cast_one] <;> ring
+    let b : ZMod l.val := e.index ⟨i,0⟩
+    change b + (lengths i : ZMod l.val) + 1 =
+      b + ((lengths i+1 : ℕ) : ZMod l.val)
+    simp only [Nat.cast_add, Nat.cast_one] <;> ring
   rw [periodicBlockData_native, ht, hb]
 
 /-- The actual eight-block cycle used by all three fourth moments has
@@ -271,7 +299,10 @@ theorem eightCutData_linear (lengths : Fin 8 → ℕ)
   have hb : e.index ⟨i+1,0⟩ = linearBlockEnd (l := l) (lengths i) (e.index ⟨i,0⟩) := by
     rw [e.boundary, show e.index ⟨i,Fin.last (lengths i)⟩ =
       linearBlockTimes (l := l) (lengths i) (e.index ⟨i,0⟩) (Fin.last (lengths i)) from congrFun ht _]
-    simp only [linearBlockTimes, linearBlockEnd, Fin.val_last, Nat.cast_add, Nat.cast_one] <;> ring
+    let b : ZMod l.val := e.index ⟨i,0⟩
+    change b + (lengths i : ZMod l.val) + 1 =
+      b + ((lengths i+1 : ℕ) : ZMod l.val)
+    simp only [Nat.cast_add, Nat.cast_one] <;> ring
   change nativeBlockData (s := cubeSides (l)) (fun j => e.index ⟨i,j⟩) (e.index ⟨i+1,0⟩) U = _
   rw [ht, hb]
 
@@ -288,15 +319,29 @@ def anchoredSample_of_margin {g : GaugeGroup} (C : WilsonFamily g) (N p k n0 n e
     WilsonPublicAnchoredSample C N p := by
   let L := ((cubeSides (C.period p*C.denominator N)) timeAxis).val
   change 2*((k+1)+(n0+n+extra+1)+(k+1))+(c+1)+1 ≤ L at hfit
-  refine { k := k, n0 := n0, n := n, extra := extra, c := c,
-    a0 := L-((k+1)+(n0+1)+(k+1)+1),
-    a1 := L-((k+1)+(n0+n+1)+(k+1)+1),
-    a2 := L-((k+1)+(n0+n+extra+1)+(k+1)+1),
-    d0 := L-(2*((k+1)+(n0+1)+(k+1))+(c+1)+1),
-    d1 := L-(2*((k+1)+(n0+n+1)+(k+1))+(c+1)+1),
-    d2 := L-(2*((k+1)+(n0+n+extra+1)+(k+1))+(c+1)+1),
-    F := F, hF := hF, M := M, hM0 := hM0, hM := hM,
-    hL0 := ?_, hL1 := ?_, hL2 := ?_, hfour0 := ?_, hfour1 := ?_, hfour2 := ?_ } <;>
+  refine {
+    k := k
+    n0 := n0
+    n := n
+    extra := extra
+    c := c
+    a0 := L-((k+1)+(n0+1)+(k+1)+1)
+    a1 := L-((k+1)+(n0+n+1)+(k+1)+1)
+    a2 := L-((k+1)+(n0+n+extra+1)+(k+1)+1)
+    d0 := L-(2*((k+1)+(n0+1)+(k+1))+(c+1)+1)
+    d1 := L-(2*((k+1)+(n0+n+1)+(k+1))+(c+1)+1)
+    d2 := L-(2*((k+1)+(n0+n+extra+1)+(k+1))+(c+1)+1)
+    F := F
+    hF := hF
+    M := M
+    hM0 := hM0
+    hM := hM
+    hL0 := ?_
+    hL1 := ?_
+    hL2 := ?_
+    hfour0 := ?_
+    hfour1 := ?_
+    hfour2 := ?_ } <;>
       change _ = L <;> omega
 
 end WilsonNativeLocalization
