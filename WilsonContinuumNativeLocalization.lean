@@ -68,10 +68,6 @@ theorem reflectedProduct (h : C.Makes) (N p r : ℕ)
 end NativeReflection
 
 section LinkReflection
--- On a cube, rectangular coordinates are definitionally homogeneous.
--- Make that fact available to typeclass search in this section only.
-attribute [local reducible] cubeSides
-
 variable {g : GaugeGroup} {l : ℕ+}
 
 /-- Pure Euclidean time reflection followed by a literal time shift. -/
@@ -98,7 +94,8 @@ theorem mirrorAffine_join (b t : TransferTimeIndex (cubeSides l))
           (transferJoinSite (s := cubeSides l) t x) j.castSucc)
         ((transferJoinSite (s := cubeSides l) b 0) j.castSucc) =
         (transferJoinSite (s := cubeSides l) (b-t) x) j.castSucc
-    simp only [ha, transferJoinSite_space, Pi.zero_apply, add_zero]
+    simp only [ha, transferJoinSite_space, Pi.zero_apply]
+    exact @add_zero (ZMod l.val) inferInstance (x j)
 
 /-- Spatial links are merely reordered by native time reflection. -/
 theorem mirrorSpatialLayers (b t : TransferTimeIndex (cubeSides l))
