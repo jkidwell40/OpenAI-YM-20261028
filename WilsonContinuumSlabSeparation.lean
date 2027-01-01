@@ -19,7 +19,7 @@ weak-coupling seed still require proof.
 -/
 
 set_option autoImplicit false
-set_option maxHeartbeats 20000000
+set_option maxHeartbeats 4000000
 set_option synthInstance.maxHeartbeats 400000
 noncomputable section
 
@@ -34,18 +34,29 @@ variable {g : GaugeGroup}
 theorem ordinaryPlacedSites_time {l : ℕ+} {r : ℕ} (b : ZMod l.val)
     (x : Fin r → YM.Lattice.Site l) (j : Fin r) :
     ordinaryPlacedSites b x j YM.timeAxis = x j YM.timeAxis + b := by
-  change x j YM.timeAxis + (transferJoinSite (s := cubeSides l) b 0) YM.timeAxis = _
-  rw [transferJoinSite_time]
+  change @HAdd.hAdd (ZMod l.val) (ZMod l.val) (ZMod l.val) inferInstance
+    (x j YM.timeAxis) ((transferJoinSite (s := cubeSides l) b 0) YM.timeAxis) = _
+  have hjoin : ((transferJoinSite (s := cubeSides l) b 0) YM.timeAxis : ZMod l.val) = b :=
+    transferJoinSite_time (s := cubeSides l) b 0
+  exact congrArg (fun z : ZMod l.val => (x j YM.timeAxis : ZMod l.val) + z) hjoin
 
 theorem reflectedPlacedSites_time {l : ℕ+} {r : ℕ} (k : ℕ) (b : ZMod l.val)
     (x : Fin r → YM.Lattice.Site l) (j : Fin r) :
     reflectedPlacedSites k b x j YM.timeAxis =
       b + ((k+1 : ℕ) : ZMod l.val) - x j YM.timeAxis := by
-  change -(x j YM.timeAxis) +
-    (transferJoinSite (s := cubeSides l) (linearBlockEnd (l := l) k b) 0) YM.timeAxis = _
-  rw [transferJoinSite_time]
-  unfold linearBlockEnd
-  ring
+  change @HAdd.hAdd (ZMod l.val) (ZMod l.val) (ZMod l.val) inferInstance
+    (-(x j YM.timeAxis : ZMod l.val))
+    ((transferJoinSite (s := cubeSides l) (linearBlockEnd (l := l) k b) 0) YM.timeAxis) = _
+  have hjoin : ((transferJoinSite (s := cubeSides l) (linearBlockEnd (l := l) k b) 0)
+      YM.timeAxis : ZMod l.val) = linearBlockEnd (l := l) k b :=
+    transferJoinSite_time (s := cubeSides l) (linearBlockEnd (l := l) k b) 0
+  calc
+    _ = -(x j YM.timeAxis : ZMod l.val) + (linearBlockEnd (l := l) k b : ZMod l.val) :=
+      congrArg (fun z : ZMod l.val => -(x j YM.timeAxis : ZMod l.val) + z) hjoin
+    _ = _ := by
+      change -(x j YM.timeAxis : ZMod l.val) + (b + ((k+1 : ℕ) : ZMod l.val)) =
+        b + ((k+1 : ℕ) : ZMod l.val) - (x j YM.timeAxis : ZMod l.val)
+      ring
 
 /-- Both placement maps preserve the actual native periodic metric.
 This includes pairs at or across the centered-coordinate boundary. -/
@@ -149,11 +160,69 @@ theorem fourthCut_markStarts {l : ℕ+} (k n c d : ℕ)
     change transferEightCutTimeEquiv (fun j => (wilsonFourthMomentBlocks k n c d F j).1)
       l.val ((wilsonFourthMomentBlocks_length k n c d F).trans hL) ⟨i,0⟩ = _
     rw [transferEightCutTimeEquiv_apply] <;> simp
-  refine ⟨?_,?_,?_,?_⟩
-  · rw [hoff 0] <;> simp
-  · rw [hoff 2] <;> simp [Fin.sum_univ_succ, wilsonFourthMomentBlocks] <;> ring
-  · rw [hoff 4] <;> simp [Fin.sum_univ_succ, wilsonFourthMomentBlocks, add_assoc] <;> ring
-  · rw [hoff 6] <;> simp [Fin.sum_univ_succ, wilsonFourthMomentBlocks, add_assoc] <;> ring
+  -- Anchor at zero using the canonical cut. Compute every subsequent
+  -- start from the already audited successor and boundary identities.
+  let lengths : Fin 8 → ℕ := fun i => (wilsonFourthMomentBlocks k n c d F i).1
+  let e : TransferEightCyclicCut (TransferTimeIndex (cubeSides l)) lengths :=
+    wilsonFourthMomentCut k n c d F hL
+  let start (i : Fin 8) : ZMod l.val := e.index ⟨i,0⟩
+  change start 0 = 0 ∧
+    start 2 = (((k+1)+(n+1) : ℕ) : ZMod l.val) ∧
+    start 4 = (((k+1)+(n+1)+(k+1)+(c+1) : ℕ) : ZMod l.val) ∧
+    start 6 = (((k+1)+(n+1)+(k+1)+(c+1)+(k+1)+(n+1) : ℕ) : ZMod l.val)
+  have hz : start 0 = 0 := by
+    change (wilsonFourthMomentCut k n c d F hL).index ⟨0,0⟩ = (0 : ZMod l.val)
+    rw [hoff 0] <;> simp
+  have hstep (i : Fin 8) :
+      start (i+1) = start i + ((lengths i+1 : ℕ) : ZMod l.val) := by
+    have ht : (fun j : Fin (lengths i+1) => e.index ⟨i,j⟩) =
+        linearBlockTimes (l := l) (lengths i) (e.index ⟨i,0⟩) :=
+      funext (successiveTimes_linear (l := l) (lengths i) _ (e.internal i))
+    change e.index ⟨i+1,0⟩ = start i + ((lengths i+1 : ℕ) : ZMod l.val)
+    rw [e.boundary, show e.index ⟨i,Fin.last (lengths i)⟩ =
+      linearBlockTimes (l := l) (lengths i) (e.index ⟨i,0⟩) (Fin.last (lengths i)) from
+      congrFun ht _]
+    change start i + (lengths i : ZMod l.val) + 1 =
+      start i + ((lengths i+1 : ℕ) : ZMod l.val)
+    simp only [Nat.cast_add, Nat.cast_one] <;> ring
+  have h01 : start 1 = start 0 + ((k+1 : ℕ) : ZMod l.val) := hstep 0
+  have h12 : start 2 = start 1 + ((n+1 : ℕ) : ZMod l.val) := hstep 1
+  have h23 : start 3 = start 2 + ((k+1 : ℕ) : ZMod l.val) := hstep 2
+  have h34 : start 4 = start 3 + ((c+1 : ℕ) : ZMod l.val) := hstep 3
+  have h45 : start 5 = start 4 + ((k+1 : ℕ) : ZMod l.val) := hstep 4
+  have h56 : start 6 = start 5 + ((n+1 : ℕ) : ZMod l.val) := hstep 5
+  have h2 : start 2 = (((k+1)+(n+1) : ℕ) : ZMod l.val) := by
+    simp only [h12,h01,hz,zero_add,← Nat.cast_add]
+  have h4 : start 4 = (((k+1)+(n+1)+(k+1)+(c+1) : ℕ) : ZMod l.val) := by
+    simp only [h34,h23,h2,← Nat.cast_add]
+  have h6 : start 6 = (((k+1)+(n+1)+(k+1)+(c+1)+(k+1)+(n+1) : ℕ) : ZMod l.val) := by
+    simp only [h56,h45,h4,← Nat.cast_add]
+  exact ⟨hz,h2,h4,h6⟩
+
+-- This arithmetic lemma is deliberately independent of the field family.
+-- It ensures the six arc-margin proofs do not inspect the large gauge context.
+private theorem slabPairTimeMargins (L K m A B u v : ℕ)
+    (hu0 : A ≤ u) (hu1 : u ≤ A+K) (hv0 : B ≤ v) (hv1 : v ≤ B+K)
+    (hsep : A+K+m ≤ B) (hwrap : B+K+m ≤ A+L) :
+    u+m ≤ v ∧ v+m ≤ u+L := by
+  exact ⟨by omega, by omega⟩
+
+private theorem fourthSlabStartMargins (k n c d m L : ℕ)
+    (hL : 2*((k+1)+(n+1)+(k+1))+(c+1)+(d+1) = L)
+    (hn : m ≤ n+1) (hc : m ≤ c+1) (hd : m ≤ d+1) :
+    let K := k+1
+    let S1 := (k+1)+(n+1)
+    let S2 := (k+1)+(n+1)+(k+1)+(c+1)
+    let S3 := (k+1)+(n+1)+(k+1)+(c+1)+(k+1)+(n+1)
+    ((0+K+m ≤ S1) ∧ (S1+K+m ≤ 0+L)) ∧
+    ((0+K+m ≤ S2) ∧ (S2+K+m ≤ 0+L)) ∧
+    ((0+K+m ≤ S3) ∧ (S3+K+m ≤ 0+L)) ∧
+    ((S1+K+m ≤ S2) ∧ (S2+K+m ≤ S1+L)) ∧
+    ((S1+K+m ≤ S3) ∧ (S3+K+m ≤ S1+L)) ∧
+    ((S2+K+m ≤ S3) ∧ (S3+K+m ≤ S2+L)) := by
+  dsimp only
+  exact ⟨⟨by omega,by omega⟩,⟨by omega,by omega⟩,⟨by omega,by omega⟩,
+    ⟨by omega,by omega⟩,⟨by omega,by omega⟩,⟨by omega,by omega⟩⟩
 
 /-- All nonzero quartet terms in the actual layout satisfy spaceout
 if their individual words do, their reference sites fit into the
@@ -190,7 +259,7 @@ theorem quartetSites_spaceout_of_timeGaps (C : YM.Family g.core)
   let S1 := (k+1)+(n+1)
   let S2 := (k+1)+(n+1)+(k+1)+(c+1)
   let S3 := (k+1)+(n+1)+(k+1)+(c+1)+(k+1)+(n+1)
-  change 2*((k+1)+(n+1)+(k+1))+(c+1)+(d+1) = L at hL
+  have hLnat : 2*((k+1)+(n+1)+(k+1))+(c+1)+(d+1) = L := hL
   let Y0 := reflectedPlacedSites k (0 : ZMod L) (x q.1)
   let Y1 := ordinaryPlacedSites (S1 : ZMod L) (x q.2.1)
   let Y2 := reflectedPlacedSites k (S2 : ZMod L) (x q.2.2.1)
@@ -205,106 +274,58 @@ theorem quartetSites_spaceout_of_timeGaps (C : YM.Family g.core)
   let T3 (j : Fin (r q.2.2.2)) := S3+τ q.2.2.2 j
   have ht0 (j : Fin (r q.1)) : Y0 j YM.timeAxis = (T0 j : ZMod L) := by
     dsimp only [Y0,T0]
-    have hle : τ q.1 j ≤ K := by
-      have h := hk _ ha0 j
-      dsimp [K]
-      omega
+    have hle : τ q.1 j ≤ K := (hk _ ha0 j).trans (Nat.le_succ k)
     rw [reflectedPlacedSites_time,ht _ ha0,Nat.cast_sub hle] <;> simp [K]
   have ht1 (j : Fin (r q.2.1)) : Y1 j YM.timeAxis = (T1 j : ZMod L) := by
     dsimp only [Y1,T1]
     rw [ordinaryPlacedSites_time,ht _ ha1,Nat.cast_add] <;> ring
   have ht2 (j : Fin (r q.2.2.1)) : Y2 j YM.timeAxis = (T2 j : ZMod L) := by
     dsimp only [Y2,T2]
-    have hle : τ q.2.2.1 j ≤ K := by
-      have h := hk _ ha2 j
-      dsimp [K]
-      omega
+    have hle : τ q.2.2.1 j ≤ K := (hk _ ha2 j).trans (Nat.le_succ k)
     rw [reflectedPlacedSites_time,ht _ ha2,Nat.cast_add,Nat.cast_sub hle] <;>
       (dsimp only [K]; ring)
   have ht3 (j : Fin (r q.2.2.2)) : Y3 j YM.timeAxis = (T3 j : ZMod L) := by
     dsimp only [Y3,T3]
     rw [ordinaryPlacedSites_time,ht _ ha3,Nat.cast_add] <;> ring
-  have b0 (j : Fin (r q.1)) : T0 j ≤ K := by dsimp [T0]; omega
-  have b1 (j : Fin (r q.2.1)) : S1 ≤ T1 j ∧ T1 j ≤ S1+K := by
-    have := hk _ ha1 j
-    dsimp [T1,K]
-    omega
-  have b2 (j : Fin (r q.2.2.1)) : S2 ≤ T2 j ∧ T2 j ≤ S2+K := by
-    dsimp [T2]
-    omega
-  have b3 (j : Fin (r q.2.2.2)) : S3 ≤ T3 j ∧ T3 j ≤ S3+K := by
-    have := hk _ ha3 j
-    dsimp [T3,K]
-    omega
+  have b0 (j : Fin (r q.1)) : T0 j ≤ K := Nat.sub_le _ _
+  have b1 (j : Fin (r q.2.1)) : S1 ≤ T1 j ∧ T1 j ≤ S1+K :=
+    ⟨Nat.le_add_right _ _, Nat.add_le_add_left ((hk _ ha1 j).trans (Nat.le_succ k)) S1⟩
+  have b2 (j : Fin (r q.2.2.1)) : S2 ≤ T2 j ∧ T2 j ≤ S2+K :=
+    ⟨Nat.le_add_right _ _, Nat.add_le_add_left (Nat.sub_le _ _) S2⟩
+  have b3 (j : Fin (r q.2.2.2)) : S3 ≤ T3 j ∧ T3 j ≤ S3+K :=
+    ⟨Nat.le_add_right _ _, Nat.add_le_add_left ((hk _ ha3 j).trans (Nat.le_succ k)) S3⟩
+  obtain ⟨g01,g02,g03,g12,g13,g23⟩ :=
+    fourthSlabStartMargins k n c d m L hLnat hn hc hd
   have pair01 (i j) : δ ≤ C.S.a N * (YM.Lattice.separation (Y0 i) (Y1 j) : ℝ) := by
-    refine nativeSeparation_of_circularTimeMargin C N p m (T0 i) (T1 j) δ _ _ hm
-      ?_ ?_ (ht0 i) (ht1 j) hδ
-    · have hfirst := b0 i
-      have hsecond := (b1 j).1
-      dsimp only [S1,K] at hfirst hsecond
-      omega
-    · have hsecond := (b1 j).2
-      dsimp only [S1,K] at hsecond
-      change T1 j+m ≤ T0 i+L
-      omega
+    have hgap := slabPairTimeMargins L K m 0 S1 (T0 i) (T1 j)
+      (Nat.zero_le _) (b0 i) (b1 j).1 (b1 j).2 g01.1 g01.2
+    exact nativeSeparation_of_circularTimeMargin C N p m (T0 i) (T1 j) δ _ _ hm
+      hgap.1 hgap.2 (ht0 i) (ht1 j) hδ
   have pair02 (i j) : δ ≤ C.S.a N * (YM.Lattice.separation (Y0 i) (Y2 j) : ℝ) := by
-    refine nativeSeparation_of_circularTimeMargin C N p m (T0 i) (T2 j) δ _ _ hm
-      ?_ ?_ (ht0 i) (ht2 j) hδ
-    · have hfirst := b0 i
-      have hsecond := (b2 j).1
-      dsimp only [S2,K] at hfirst hsecond
-      omega
-    · have hsecond := (b2 j).2
-      dsimp only [S2,K] at hsecond
-      change T2 j+m ≤ T0 i+L
-      omega
+    have hgap := slabPairTimeMargins L K m 0 S2 (T0 i) (T2 j)
+      (Nat.zero_le _) (b0 i) (b2 j).1 (b2 j).2 g02.1 g02.2
+    exact nativeSeparation_of_circularTimeMargin C N p m (T0 i) (T2 j) δ _ _ hm
+      hgap.1 hgap.2 (ht0 i) (ht2 j) hδ
   have pair03 (i j) : δ ≤ C.S.a N * (YM.Lattice.separation (Y0 i) (Y3 j) : ℝ) := by
-    refine nativeSeparation_of_circularTimeMargin C N p m (T0 i) (T3 j) δ _ _ hm
-      ?_ ?_ (ht0 i) (ht3 j) hδ
-    · have hfirst := b0 i
-      have hsecond := (b3 j).1
-      dsimp only [S3,K] at hfirst hsecond
-      omega
-    · have hsecond := (b3 j).2
-      dsimp only [S3,K] at hsecond
-      change T3 j+m ≤ T0 i+L
-      omega
+    have hgap := slabPairTimeMargins L K m 0 S3 (T0 i) (T3 j)
+      (Nat.zero_le _) (b0 i) (b3 j).1 (b3 j).2 g03.1 g03.2
+    exact nativeSeparation_of_circularTimeMargin C N p m (T0 i) (T3 j) δ _ _ hm
+      hgap.1 hgap.2 (ht0 i) (ht3 j) hδ
   have pair12 (i j) : δ ≤ C.S.a N * (YM.Lattice.separation (Y1 i) (Y2 j) : ℝ) := by
-    refine nativeSeparation_of_circularTimeMargin C N p m (T1 i) (T2 j) δ _ _ hm
-      ?_ ?_ (ht1 i) (ht2 j) hδ
-    · have hfirst := (b1 i).2
-      have hsecond := (b2 j).1
-      dsimp only [S1,S2,K] at hfirst hsecond
-      omega
-    · have hfirst := (b1 i).1
-      have hsecond := (b2 j).2
-      dsimp only [S1,S2,K] at hfirst hsecond
-      change T2 j+m ≤ T1 i+L
-      omega
+    have hgap := slabPairTimeMargins L K m S1 S2 (T1 i) (T2 j)
+      (b1 i).1 (b1 i).2 (b2 j).1 (b2 j).2 g12.1 g12.2
+    exact nativeSeparation_of_circularTimeMargin C N p m (T1 i) (T2 j) δ _ _ hm
+      hgap.1 hgap.2 (ht1 i) (ht2 j) hδ
   have pair13 (i j) : δ ≤ C.S.a N * (YM.Lattice.separation (Y1 i) (Y3 j) : ℝ) := by
-    refine nativeSeparation_of_circularTimeMargin C N p m (T1 i) (T3 j) δ _ _ hm
-      ?_ ?_ (ht1 i) (ht3 j) hδ
-    · have hfirst := (b1 i).2
-      have hsecond := (b3 j).1
-      dsimp only [S1,S3,K] at hfirst hsecond
-      omega
-    · have hfirst := (b1 i).1
-      have hsecond := (b3 j).2
-      dsimp only [S1,S3,K] at hfirst hsecond
-      change T3 j+m ≤ T1 i+L
-      omega
+    have hgap := slabPairTimeMargins L K m S1 S3 (T1 i) (T3 j)
+      (b1 i).1 (b1 i).2 (b3 j).1 (b3 j).2 g13.1 g13.2
+    exact nativeSeparation_of_circularTimeMargin C N p m (T1 i) (T3 j) δ _ _ hm
+      hgap.1 hgap.2 (ht1 i) (ht3 j) hδ
   have pair23 (i j) : δ ≤ C.S.a N * (YM.Lattice.separation (Y2 i) (Y3 j) : ℝ) := by
-    refine nativeSeparation_of_circularTimeMargin C N p m (T2 i) (T3 j) δ _ _ hm
-      ?_ ?_ (ht2 i) (ht3 j) hδ
-    · have hfirst := (b2 i).2
-      have hsecond := (b3 j).1
-      dsimp only [S2,S3,K] at hfirst hsecond
-      omega
-    · have hfirst := (b2 i).1
-      have hsecond := (b3 j).2
-      dsimp only [S2,S3,K] at hfirst hsecond
-      change T3 j+m ≤ T2 i+L
-      omega
+    have hgap := slabPairTimeMargins L K m S2 S3 (T2 i) (T3 j)
+      (b2 i).1 (b2 i).2 (b3 j).1 (b3 j).2 g23.1 g23.2
+    exact nativeSeparation_of_circularTimeMargin C N p m (T2 i) (T3 j) δ _ _ hm
+      hgap.1 hgap.2 (ht2 i) (ht3 j) hδ
   have h23 := addCases_spaceout C N p δ Y2 Y3 h2 h3 pair23
   have h123 := addCases_spaceout C N p δ Y1 (Fin.addCases Y2 Y3) h1 h23 (by
     intro i j
