@@ -128,11 +128,15 @@ theorem jointPush_continuous (a b : ℕ) (q : ℝ) :
   intro i
   refine Fin.addCases ?_ ?_ i
   · intro j
-    simpa using (jointTimeMirror.continuous.comp
-      ((PiLp.continuous_apply 2 (fun _ : Fin a => Spacetime) j).comp continuous_fst))
+    have h := jointTimeMirror.continuous.comp
+      ((PiLp.continuous_apply 2 (fun _ : Fin a => Spacetime) j).comp
+        (continuous_fst : Continuous (Prod.fst : Points a × Points b → Points a)))
+    exact h
   · intro j
-    simpa using (((PiLp.continuous_apply 2 (fun _ : Fin b => Spacetime) j).comp continuous_snd).add
-      (continuous_const : Continuous (fun _ : Points a × Points b => jointTimeShift q)))
+    have h := ((PiLp.continuous_apply 2 (fun _ : Fin b => Spacetime) j).comp
+        (continuous_snd : Continuous (Prod.snd : Points a × Points b → Points b))).add
+      (continuous_const : Continuous (fun _ : Points a × Points b => jointTimeShift q))
+    exact h
 
 /-- Positive-time separated words remain separated after joining:
 each reflected time is negative, each shifted time strictly positive.
@@ -195,12 +199,15 @@ def jointSeparatedTest {a b : ℕ}
     exact ⟨(jointLeft a b z,jointRight a b q z),⟨subset_closure hl,subset_closure hr⟩,
       jointPush_inverse q z⟩
   have hsupp : tsupport w ⊆ J '' K := closure_minimal hw hJK.isClosed
-  have hc : ContDiff ℝ ⊤ w := by
-    have hl : ContDiff ℝ ⊤ (fun z => f (jointLeft a b z)) :=
+  have hc : ContDiff ℝ ∞ w := by
+    have hl : ContDiff ℝ ∞ (fun z => f (jointLeft a b z)) :=
       f.contDiff.comp (jointLeft a b).contDiff
-    have hr : ContDiff ℝ ⊤ (fun z => h (jointRight a b q z)) :=
-      h.contDiff.comp ((jointRightLinear a b).contDiff.sub contDiff_const)
-    have hconj : ContDiff ℝ ⊤ (fun z : ℂ => conj z) := by
+    have hr0 : ContDiff ℝ ∞ (jointRight a b q) := by
+      unfold jointRight
+      exact (jointRightLinear a b).contDiff.sub contDiff_const
+    have hr : ContDiff ℝ ∞ (fun z => h (jointRight a b q z)) :=
+      h.contDiff.comp hr0
+    have hconj : ContDiff ℝ ∞ (fun z : ℂ => conj z) := by
       first | fun_prop | exact Complex.conjCLE.contDiff | exact Complex.conjCLM.contDiff
     exact (hconj.comp hl).mul hr
   refine ⟨w,hc, hJK.of_isClosed_subset (isClosed_tsupport _) hsupp,?_⟩
@@ -247,11 +254,13 @@ theorem nativePlace_wrap_inside (C : YM.Family g.core) (N p : ℕ)
   unfold YM.Schedule.radius at h
   rw [← hs] at h
   have hl : -((C.side N p).val : ℝ) < 2 * (x i : ℝ) := by
-    first | apply (mul_lt_mul_left₀ ha).mp | apply (mul_lt_mul_left ha).mp
-    nlinarith only [h.1]
+    by_contra! hn
+    have hm := mul_le_mul_of_nonneg_left hn ha.le
+    nlinarith only [hm,h.1]
   have hu : 2 * (x i : ℝ) ≤ ((C.side N p).val : ℝ) := by
-    first | apply (mul_le_mul_left₀ ha).mp | apply (mul_le_mul_left ha).mp
-    nlinarith only [h.2]
+    by_contra! hn
+    have hm := mul_lt_mul_of_pos_left hn ha
+    nlinarith only [hm,h.2]
   exact ⟨by exact_mod_cast hl,by exact_mod_cast hu⟩
 
 /-- Reflected cover coordinates agree with the real time reflection. -/
@@ -283,7 +292,8 @@ theorem jointCoverShift_wrap (l : ℕ+) (s : ℕ) :
     simp [jointCoverShift]
   · rw [transferJoinSite_space]
     change ((jointCoverShift s j.castSucc : ℤ) : ZMod l.val) = _
-    simp [jointCoverShift, YM.timeAxis, Fin.castSucc_ne_last]
+    have hj : j.castSucc ≠ YM.timeAxis := Fin.castSucc_ne_last j
+    simp only [jointCoverShift, if_neg hj, Int.cast_zero, Pi.zero_apply]
 
 theorem nativeGridPoint_shift (C : YM.Family g.core) (N s : ℕ) (x : YM.Lattice.Cover) :
     C.S.gridPoint N (x + jointCoverShift s) =
@@ -386,14 +396,14 @@ theorem jointPush_room_of_nonzero (C : YM.Family g.core) {a b : ℕ}
     change -(C.S.radius p) < jointPush q x y (Fin.castAdd b j) d ∧
       jointPush q x y (Fin.castAdd b j) d < C.S.radius p
     simp [jointPush,jointTimeMirror_coord]
-    by_cases hd : d = YM.timeAxis <;> simp only [hd,if_true,if_false] <;>
+    by_cases hd : d = YM.timeAxis <;> simp only [hd,if_true,if_false] at h ⊢ <;>
       constructor <;> linarith [show 0 ≤ (R':ℝ) by positivity]
   · intro j
     have h := abs_le.mp (hh y hy j d)
     change -(C.S.radius p) < jointPush q x y (Fin.natAdd a j) d ∧
       jointPush q x y (Fin.natAdd a j) d < C.S.radius p
     simp [jointPush,PiLp.add_apply,jointTimeShift_coord]
-    by_cases hd : d = YM.timeAxis <;> simp only [hd,if_true,if_false] <;>
+    by_cases hd : d = YM.timeAxis <;> simp only [hd,if_true,if_false] at h ⊢ <;>
       constructor <;> linarith [show 0 ≤ (R:ℝ) by positivity]
 
 /-- At every strict-cell pair, the joint quadrature weight includes
