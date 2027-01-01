@@ -100,7 +100,9 @@ theorem nativePositiveSmear_geometry (C : YM.Family g.core) {r : ℕ}
   intro j
   have hsum : C.ref (v j).1 + stencilTimeRadius C (v j).1 ≤
       ∑ i : Fin r, (C.ref (v i).1 + stencilTimeRadius C (v i).1) :=
-    Finset.single_le_sum (fun i _ => Nat.zero_le _) (Finset.mem_univ j)
+    Finset.single_le_sum
+      (fun (i : Fin r) _ => Nat.zero_le (C.ref (v i).1 + stencilTimeRadius C (v i).1))
+      (Finset.mem_univ j)
   have href : C.ref (v j).1 ≤ N := by dsimp [L] at hN; omega
   have hrad : stencilTimeRadius C (v j).1 + 1 ≤ L := by dsimp [L]; omega
   let z : Points r := WithLp.toLp 2 (fun i => (wilsonFamily C).place N p (x i))
