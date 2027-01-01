@@ -131,12 +131,26 @@ theorem jointPush_continuous (a b : ℕ) (q : ℝ) :
     have h := jointTimeMirror.continuous.comp
       ((PiLp.continuous_apply 2 (fun _ : Fin a => Spacetime) j).comp
         (continuous_fst : Continuous (Prod.fst : Points a × Points b → Points a)))
-    exact h
+    have he : (fun z : Points a × Points b =>
+        Fin.addCases (fun i => jointTimeMirror (z.1 i))
+          (fun i => z.2 i + jointTimeShift q) (Fin.castAdd b j)) =
+        (fun z : Points a × Points b => jointTimeMirror (z.1 j)) := by
+      funext z
+      simp
+    rw [he]
+    first | exact h | simpa [Function.comp_def] using h
   · intro j
     have h := ((PiLp.continuous_apply 2 (fun _ : Fin b => Spacetime) j).comp
         (continuous_snd : Continuous (Prod.snd : Points a × Points b → Points b))).add
       (continuous_const : Continuous (fun _ : Points a × Points b => jointTimeShift q))
-    exact h
+    have he : (fun z : Points a × Points b =>
+        Fin.addCases (fun i => jointTimeMirror (z.1 i))
+          (fun i => z.2 i + jointTimeShift q) (Fin.natAdd a j)) =
+        (fun z : Points a × Points b => z.2 j + jointTimeShift q) := by
+      funext z
+      simp
+    rw [he]
+    first | exact h | simpa [Function.comp_def, Pi.add_apply] using h
 
 /-- Positive-time separated words remain separated after joining:
 each reflected time is negative, each shifted time strictly positive.
@@ -293,7 +307,8 @@ theorem jointCoverShift_wrap (l : ℕ+) (s : ℕ) :
   · rw [transferJoinSite_space]
     change ((jointCoverShift s j.castSucc : ℤ) : ZMod l.val) = _
     have hj : j.castSucc ≠ YM.timeAxis := Fin.castSucc_ne_last j
-    simp only [jointCoverShift, if_neg hj, Int.cast_zero, Pi.zero_apply]
+    simp only [jointCoverShift, if_neg hj, Int.cast_zero, Pi.zero_apply] <;>
+      change (0 : ZMod l.val) = 0 <;> rfl
 
 theorem nativeGridPoint_shift (C : YM.Family g.core) (N s : ℕ) (x : YM.Lattice.Cover) :
     C.S.gridPoint N (x + jointCoverShift s) =
