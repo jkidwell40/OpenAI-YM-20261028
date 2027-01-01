@@ -434,6 +434,120 @@ private theorem nativeSlabs_spaceout (C : YM.Family g.core) (N p k n c d m : ℕ
   exact related_fourCases R (nativeRelation_symmetric C N p δ)
     Y0 Y1 Y2 Y3 hY0 hY1 hY2 hY3 p01 p02 p03 p12 p13 p23
 
+-- Isolate the complex-coefficient implication from the gauge context:
+-- every nonzero quartet coefficient has four nonzero factors.
+private theorem quartetWeight_nonzero_factors {ι : Type} (a : ι → ℂ)
+    (q : ι × ι × ι × ι) (hq : quartetWeight a q ≠ 0) :
+    a q.1 ≠ 0 ∧ a q.2.1 ≠ 0 ∧ a q.2.2.1 ≠ 0 ∧ a q.2.2.2 ≠ 0 := by
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · intro h
+    simp [quartetWeight,h] at hq
+  · intro h
+    simp [quartetWeight,h] at hq
+  · intro h
+    simp [quartetWeight,h] at hq
+  · intro h
+    simp [quartetWeight,h] at hq
+
+-- Independently of the eight-cut, four actual placed words with these
+-- start coordinates and geometric margins have a separated union.
+-- Keep the coordinates as variables throughout the elaboration.
+set_option diagnostics true in
+private theorem fourPlacedWords_spaceout (C : YM.Family g.core)
+    (N p k n c d m : ℕ) (δ : ℝ) {r0 r1 r2 r3 : ℕ}
+    (b0 b1 b2 b3 : ZMod (C.side N p).val)
+    (X0 : Fin r0 → YM.Lattice.Site (C.side N p))
+    (X1 : Fin r1 → YM.Lattice.Site (C.side N p))
+    (X2 : Fin r2 → YM.Lattice.Site (C.side N p))
+    (X3 : Fin r3 → YM.Lattice.Site (C.side N p))
+    (T0 : Fin r0 → ℕ) (T1 : Fin r1 → ℕ)
+    (T2 : Fin r2 → ℕ) (T3 : Fin r3 → ℕ)
+    (hb0 : b0 = (0 : ZMod (C.side N p).val))
+    (hb1 : b1 = (((k+1)+(n+1) : ℕ) : ZMod (C.side N p).val))
+    (hb2 : b2 = (((k+1)+(n+1)+(k+1)+(c+1) : ℕ) : ZMod (C.side N p).val))
+    (hb3 : b3 = (((k+1)+(n+1)+(k+1)+(c+1)+(k+1)+(n+1) : ℕ) :
+      ZMod (C.side N p).val))
+    (ht0 : ∀ j, X0 j YM.timeAxis = (T0 j : ZMod (C.side N p).val))
+    (ht1 : ∀ j, X1 j YM.timeAxis = (T1 j : ZMod (C.side N p).val))
+    (ht2 : ∀ j, X2 j YM.timeAxis = (T2 j : ZMod (C.side N p).val))
+    (ht3 : ∀ j, X3 j YM.timeAxis = (T3 j : ZMod (C.side N p).val))
+    (hk0 : ∀ j, T0 j ≤ k) (hk1 : ∀ j, T1 j ≤ k)
+    (hk2 : ∀ j, T2 j ≤ k) (hk3 : ∀ j, T3 j ≤ k)
+    (hs0 : YM.FullVolume.spaceout C δ (N,p) X0)
+    (hs1 : YM.FullVolume.spaceout C δ (N,p) X1)
+    (hs2 : YM.FullVolume.spaceout C δ (N,p) X2)
+    (hs3 : YM.FullVolume.spaceout C δ (N,p) X3)
+    (hL : 2*((k+1)+(n+1)+(k+1))+(c+1)+(d+1) = (C.side N p).val)
+    (hm : 0 < m) (hn : m ≤ n+1) (hc : m ≤ c+1) (hd : m ≤ d+1)
+    (hδ : δ ≤ C.S.a N * (m : ℝ)) :
+    YM.FullVolume.spaceout C δ (N,p)
+      (Fin.addCases (reflectedPlacedSites k b0 X0)
+        (Fin.addCases (ordinaryPlacedSites b1 X1)
+          (Fin.addCases (reflectedPlacedSites k b2 X2)
+            (ordinaryPlacedSites b3 X3)))) := by
+  let L := (C.side N p).val
+  let S1 := (k+1)+(n+1)
+  let S2 := (k+1)+(n+1)+(k+1)+(c+1)
+  let S3 := (k+1)+(n+1)+(k+1)+(c+1)+(k+1)+(n+1)
+  let Y0 : Fin r0 → YM.Lattice.Site (C.side N p) := reflectedPlacedSites k b0 X0
+  let Y1 : Fin r1 → YM.Lattice.Site (C.side N p) := ordinaryPlacedSites b1 X1
+  let Y2 : Fin r2 → YM.Lattice.Site (C.side N p) := reflectedPlacedSites k b2 X2
+  let Y3 : Fin r3 → YM.Lattice.Site (C.side N p) := ordinaryPlacedSites b3 X3
+  have hzero : ((0 : ℕ) : ZMod L) = 0 := Nat.cast_zero
+  have h0 : NativeSlab C N p δ (k+1) 0 Y0 :=
+    reflected_nativeSlab (g := g) C N p k 0 δ b0 X0 T0
+      (hb0.trans hzero.symm) ht0 hk0 hs0
+  have h1 : NativeSlab C N p δ (k+1) S1 Y1 :=
+    ordinary_nativeSlab (g := g) C N p k S1 δ b1 X1 T1 hb1 ht1 hk1 hs1
+  have h2 : NativeSlab C N p δ (k+1) S2 Y2 :=
+    reflected_nativeSlab (g := g) C N p k S2 δ b2 X2 T2 hb2 ht2 hk2 hs2
+  have h3 : NativeSlab C N p δ (k+1) S3 Y3 :=
+    ordinary_nativeSlab (g := g) C N p k S3 δ b3 X3 T3 hb3 ht3 hk3 hs3
+  exact nativeSlabs_spaceout (g := g) C N p k n c d m δ
+    (r0 := r0) (r1 := r1) (r2 := r2) (r3 := r3)
+    Y0 Y1 Y2 Y3 h0 h1 h2 h3 hL hm hn hc hd hδ
+
+-- The quartet index is introduced separately, still with abstract
+-- ZMod starts. No dependent cut expression is unfolded in this lemma.
+set_option diagnostics true in
+private theorem quartetSites_spaceout_atStarts (C : YM.Family g.core)
+    (N p k n c d m : ℕ) (δ : ℝ)
+    (hL : 2*((k+1)+(n+1)+(k+1))+(c+1)+(d+1) = (C.side N p).val)
+    (b0 b1 b2 b3 : ZMod (C.side N p).val)
+    (hstarts : b0 = (0 : ZMod (C.side N p).val) ∧
+      b1 = (((k+1)+(n+1) : ℕ) : ZMod (C.side N p).val) ∧
+      b2 = (((k+1)+(n+1)+(k+1)+(c+1) : ℕ) : ZMod (C.side N p).val) ∧
+      b3 = (((k+1)+(n+1)+(k+1)+(c+1)+(k+1)+(n+1) : ℕ) :
+        ZMod (C.side N p).val))
+    {ι : Type} (r : ι → ℕ) (a : ι → ℂ)
+    (x : ∀ i : ι, Fin (r i) → YM.Lattice.Site (C.side N p))
+    (τ : ∀ i : ι, Fin (r i) → ℕ)
+    (ht : ∀ i, a i ≠ 0 → ∀ j, x i j YM.timeAxis =
+      (τ i j : ZMod (C.side N p).val))
+    (hk : ∀ i, a i ≠ 0 → ∀ j, τ i j ≤ k)
+    (hs : ∀ i, a i ≠ 0 → YM.FullVolume.spaceout C δ (N,p) (x i))
+    (hm : 0 < m) (hn : m ≤ n+1) (hc : m ≤ c+1) (hd : m ≤ d+1)
+    (hδ : δ ≤ C.S.a N * (m : ℝ)) :
+    ∀ q : ι × ι × ι × ι, quartetWeight a q ≠ 0 →
+      YM.FullVolume.spaceout C δ (N,p) (quartetSites r x k b0 b1 b2 b3 q) := by
+  intro q hq
+  obtain ⟨ha0,ha1,ha2,ha3⟩ := quartetWeight_nonzero_factors a q hq
+  obtain ⟨hb0,hb1,hb2,hb3⟩ := hstarts
+  unfold quartetSites
+  exact fourPlacedWords_spaceout (g := g) C N p k n c d m δ
+    (r0 := r q.1) (r1 := r q.2.1) (r2 := r q.2.2.1) (r3 := r q.2.2.2)
+    b0 b1 b2 b3 (x q.1) (x q.2.1) (x q.2.2.1) (x q.2.2.2)
+    (τ q.1) (τ q.2.1) (τ q.2.2.1) (τ q.2.2.2)
+    hb0 hb1 hb2 hb3
+    (ht q.1 ha0) (ht q.2.1 ha1) (ht q.2.2.1 ha2) (ht q.2.2.2 ha3)
+    (hk q.1 ha0) (hk q.2.1 ha1) (hk q.2.2.1 ha2) (hk q.2.2.2 ha3)
+    (hs q.1 ha0) (hs q.2.1 ha1) (hs q.2.2.1 ha2) (hs q.2.2.2 ha3)
+    hL hm hn hc hd hδ
+
+-- The remaining specialization uses the verified canonical starts, not
+-- a re-elaboration of the individual slab constructions.
+set_option diagnostics true in
+set_option maxHeartbeats 6000000 in
 /-- All nonzero quartet terms in the actual layout satisfy spaceout
 if their individual words do, their reference sites fit into the
 time slab [0,k], and all three distinct gap lengths have a positive
@@ -457,51 +571,20 @@ theorem quartetSites_spaceout_of_timeGaps (C : YM.Family g.core)
       YM.FullVolume.spaceout C δ (N,p)
         (quartetSites r x k (e.index ⟨0,0⟩) (e.index ⟨2,0⟩)
           (e.index ⟨4,0⟩) (e.index ⟨6,0⟩) q) := by
-  dsimp only
-  intro q hq
-  have ha0 : a q.1 ≠ 0 := by intro h; simp [quartetWeight,h] at hq
-  have ha1 : a q.2.1 ≠ 0 := by intro h; simp [quartetWeight,h] at hq
-  have ha2 : a q.2.2.1 ≠ 0 := by intro h; simp [quartetWeight,h] at hq
-  have ha3 : a q.2.2.2 ≠ 0 := by intro h; simp [quartetWeight,h] at hq
   let e := wilsonFourthMomentCut k n c d F hL
   let L := (C.side N p).val
-  let S1 := (k+1)+(n+1)
-  let S2 := (k+1)+(n+1)+(k+1)+(c+1)
-  let S3 := (k+1)+(n+1)+(k+1)+(c+1)+(k+1)+(n+1)
   let b0 : ZMod L := e.index ⟨0,0⟩
   let b1 : ZMod L := e.index ⟨2,0⟩
   let b2 : ZMod L := e.index ⟨4,0⟩
   let b3 : ZMod L := e.index ⟨6,0⟩
-  have hstarts : b0 = (0 : ZMod L) ∧ b1 = (S1 : ZMod L) ∧
-      b2 = (S2 : ZMod L) ∧ b3 = (S3 : ZMod L) :=
-    fourthCut_markStarts k n c d F hL
-  have hzero : ((0 : ℕ) : ZMod L) = 0 := Nat.cast_zero
-  have hb0 : b0 = ((0 : ℕ) : ZMod L) := hstarts.1.trans hzero.symm
-  let Y0 : Fin (r q.1) → YM.Lattice.Site (C.side N p) :=
-    reflectedPlacedSites k b0 (x q.1)
-  let Y1 : Fin (r q.2.1) → YM.Lattice.Site (C.side N p) :=
-    ordinaryPlacedSites b1 (x q.2.1)
-  let Y2 : Fin (r q.2.2.1) → YM.Lattice.Site (C.side N p) :=
-    reflectedPlacedSites k b2 (x q.2.2.1)
-  let Y3 : Fin (r q.2.2.2) → YM.Lattice.Site (C.side N p) :=
-    ordinaryPlacedSites b3 (x q.2.2.2)
-  have h0 : NativeSlab C N p δ (k+1) 0 Y0 :=
-    reflected_nativeSlab C N p k 0 δ b0 (x q.1) (τ q.1)
-      hb0 (ht q.1 ha0) (hk q.1 ha0) (hs q.1 ha0)
-  have h1 : NativeSlab C N p δ (k+1) S1 Y1 :=
-    ordinary_nativeSlab C N p k S1 δ b1 (x q.2.1) (τ q.2.1)
-      hstarts.2.1 (ht q.2.1 ha1) (hk q.2.1 ha1) (hs q.2.1 ha1)
-  have h2 : NativeSlab C N p δ (k+1) S2 Y2 :=
-    reflected_nativeSlab C N p k S2 δ b2 (x q.2.2.1) (τ q.2.2.1)
-      hstarts.2.2.1 (ht q.2.2.1 ha2) (hk q.2.2.1 ha2) (hs q.2.2.1 ha2)
-  have h3 : NativeSlab C N p δ (k+1) S3 Y3 :=
-    ordinary_nativeSlab C N p k S3 δ b3 (x q.2.2.2) (τ q.2.2.2)
-      hstarts.2.2.2 (ht q.2.2.2 ha3) (hk q.2.2.2 ha3) (hs q.2.2.2 ha3)
   have hLnat : 2*((k+1)+(n+1)+(k+1))+(c+1)+(d+1) = L := hL
-  change YM.FullVolume.spaceout C δ (N,p)
-    (Fin.addCases Y0 (Fin.addCases Y1 (Fin.addCases Y2 Y3)))
-  exact nativeSlabs_spaceout C N p k n c d m δ Y0 Y1 Y2 Y3
-    h0 h1 h2 h3 hLnat hm hn hc hd hδ
+  have hstarts : b0 = (0 : ZMod L) ∧
+      b1 = (((k+1)+(n+1) : ℕ) : ZMod L) ∧
+      b2 = (((k+1)+(n+1)+(k+1)+(c+1) : ℕ) : ZMod L) ∧
+      b3 = (((k+1)+(n+1)+(k+1)+(c+1)+(k+1)+(n+1) : ℕ) : ZMod L) :=
+    fourthCut_markStarts (g := g) (l := C.side N p) k n c d F hL
+  exact quartetSites_spaceout_atStarts (g := g) C N p k n c d m δ
+    hLnat b0 b1 b2 b3 hstarts (ι := ι) r a x τ ht hk hs hm hn hc hd hδ
 
 /-- Actual uniform fourth-moment estimate with the cross-quartet
 separation obligation discharged by within-word separation and
