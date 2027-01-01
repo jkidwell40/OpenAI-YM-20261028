@@ -143,9 +143,11 @@ theorem centeredPairSites_translate {l : ℕ+} {ι : Type} (r : ι → ℕ)
       ((k+1 : ℕ) : ZMod l.val) (0 : TransferSpatialSite (cubeSides l))
     have hcoord : (s : ZMod l.val) + ((k+1 : ℕ) : ZMod l.val) =
         (((k+1)+s : ℕ) : ZMod l.val) := by
-      rw [Nat.cast_add,add_comm]
+      simp only [Nat.cast_add, Nat.cast_one]
+      ac_rfl
     rw [hcoord] at hjoin
-    simp [centeredPairSites,ordinaryPlacedSites,add_assoc,hjoin]
+    simp [centeredPairSites,ordinaryPlacedSites,add_assoc] <;>
+      simpa only [Nat.cast_add, Nat.cast_one, add_assoc] using hjoin
 
 /-- Exact complex two-mark polynomial expectation in the original
 native Wilson finite-moment interface. It has no block-width parameter. -/
@@ -210,7 +212,8 @@ theorem reflectedPairReal_eq_nativeCenteredMoment
     dsimp only [P,R]
     have hexpand (A B : ι → ℂ) :
         (∑ i, A i)*(∑ i, B i) = ∑ q : ι × ι, A q.1 * B q.2 := by
-      simp only [Fintype.sum_prod_type,Finset.sum_mul,Finset.mul_sum]
+      simp only [Fintype.sum_prod_type]
+      simp only [← Finset.mul_sum, ← Finset.sum_mul]
     rw [hexpand]
     apply Finset.sum_congr rfl
     intro q _
