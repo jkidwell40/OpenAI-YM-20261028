@@ -50,13 +50,46 @@ theorem reflectedPlacedSites_time {l : ℕ+} {r : ℕ} (k : ℕ) (b : ZMod l.val
   have hjoin : ((transferJoinSite (s := cubeSides l) (linearBlockEnd (l := l) k b) 0)
       YM.timeAxis : ZMod l.val) = linearBlockEnd (l := l) k b :=
     transferJoinSite_time (s := cubeSides l) (linearBlockEnd (l := l) k b) 0
+  let t : ZMod l.val := x j YM.timeAxis
+  have hcoord := congrArg (fun z : ZMod l.val => -t + z) hjoin
+  refine hcoord.trans ?_
+  change -t + (b + ((k+1 : ℕ) : ZMod l.val)) =
+    b + ((k+1 : ℕ) : ZMod l.val) - t
+  ring
+
+-- Use unexpanded homogeneous Nat casts so that rewriting cannot
+-- accidentally split a numeral-valued canonical start instead of the
+-- covering-time expression on the right of the desired identity.
+private theorem ordinaryPlacedSites_natTime {l : ℕ+} {r : ℕ}
+    (s t : ℕ) (x : Fin r → YM.Lattice.Site l) (j : Fin r)
+    (ht : x j YM.timeAxis = (t : ZMod l.val)) :
+    ordinaryPlacedSites (s : ZMod l.val) x j YM.timeAxis =
+      ((s+t : ℕ) : ZMod l.val) := by
+  have hcoord : ordinaryPlacedSites (s : ZMod l.val) x j YM.timeAxis =
+      (t : ZMod l.val) + (s : ZMod l.val) :=
+    (ordinaryPlacedSites_time (s : ZMod l.val) x j).trans
+      (congrArg (fun z : ZMod l.val => z + (s : ZMod l.val)) ht)
+  exact hcoord.trans ((add_comm (t : ZMod l.val) (s : ZMod l.val)).trans
+    (Nat.cast_add s t).symm)
+
+private theorem reflectedPlacedSites_natTime {l : ℕ+} {r : ℕ}
+    (k s t : ℕ) (x : Fin r → YM.Lattice.Site l) (j : Fin r)
+    (ht : x j YM.timeAxis = (t : ZMod l.val)) (hle : t ≤ k+1) :
+    reflectedPlacedSites k (s : ZMod l.val) x j YM.timeAxis =
+      ((s+(k+1-t) : ℕ) : ZMod l.val) := by
+  have hcoord : reflectedPlacedSites k (s : ZMod l.val) x j YM.timeAxis =
+      (s : ZMod l.val) + ((k+1 : ℕ) : ZMod l.val) - (t : ZMod l.val) :=
+    (reflectedPlacedSites_time k (s : ZMod l.val) x j).trans
+      (congrArg (fun z : ZMod l.val => (s : ZMod l.val) +
+        ((k+1 : ℕ) : ZMod l.val) - z) ht)
+  have hcast : (((k+1-t : ℕ)) : ZMod l.val) =
+      ((k+1 : ℕ) : ZMod l.val) - (t : ZMod l.val) :=
+    Nat.cast_sub hle
+  refine hcoord.trans ?_
   calc
-    _ = -(x j YM.timeAxis : ZMod l.val) + (linearBlockEnd (l := l) k b : ZMod l.val) :=
-      congrArg (fun z : ZMod l.val => -(x j YM.timeAxis : ZMod l.val) + z) hjoin
-    _ = _ := by
-      change -(x j YM.timeAxis : ZMod l.val) + (b + ((k+1 : ℕ) : ZMod l.val)) =
-        b + ((k+1 : ℕ) : ZMod l.val) - (x j YM.timeAxis : ZMod l.val)
-      ring
+    _ = (s : ZMod l.val) + (((k+1-t : ℕ)) : ZMod l.val) := by
+      rw [hcast] <;> exact add_sub_assoc _ _ _
+    _ = _ := (Nat.cast_add s (k+1-t)).symm
 
 /-- Both placement maps preserve the actual native periodic metric.
 This includes pairs at or across the centered-coordinate boundary. -/
@@ -224,6 +257,44 @@ private theorem fourthSlabStartMargins (k n c d m L : ℕ)
   exact ⟨⟨by omega,by omega⟩,⟨by omega,by omega⟩,⟨by omega,by omega⟩,
     ⟨by omega,by omega⟩,⟨by omega,by omega⟩,⟨by omega,by omega⟩⟩
 
+-- Assemble the four separated pieces with abstract arities and site maps.
+-- This avoids dependent elaboration of the actual eight-block cut while
+-- applying the Fin.addCases elimination rules.
+private theorem fourPieces_spaceout (C : YM.Family g.core) (N p : ℕ) (δ : ℝ)
+    {r0 r1 r2 r3 : ℕ}
+    (Y0 : Fin r0 → YM.Lattice.Site (C.side N p))
+    (Y1 : Fin r1 → YM.Lattice.Site (C.side N p))
+    (Y2 : Fin r2 → YM.Lattice.Site (C.side N p))
+    (Y3 : Fin r3 → YM.Lattice.Site (C.side N p))
+    (h0 : YM.FullVolume.spaceout C δ (N,p) Y0)
+    (h1 : YM.FullVolume.spaceout C δ (N,p) Y1)
+    (h2 : YM.FullVolume.spaceout C δ (N,p) Y2)
+    (h3 : YM.FullVolume.spaceout C δ (N,p) Y3)
+    (pair01 : ∀ i j, δ ≤ C.S.a N * (YM.Lattice.separation (Y0 i) (Y1 j) : ℝ))
+    (pair02 : ∀ i j, δ ≤ C.S.a N * (YM.Lattice.separation (Y0 i) (Y2 j) : ℝ))
+    (pair03 : ∀ i j, δ ≤ C.S.a N * (YM.Lattice.separation (Y0 i) (Y3 j) : ℝ))
+    (pair12 : ∀ i j, δ ≤ C.S.a N * (YM.Lattice.separation (Y1 i) (Y2 j) : ℝ))
+    (pair13 : ∀ i j, δ ≤ C.S.a N * (YM.Lattice.separation (Y1 i) (Y3 j) : ℝ))
+    (pair23 : ∀ i j, δ ≤ C.S.a N * (YM.Lattice.separation (Y2 i) (Y3 j) : ℝ)) :
+    YM.FullVolume.spaceout C δ (N,p)
+      (Fin.addCases Y0 (Fin.addCases Y1 (Fin.addCases Y2 Y3))) := by
+  have h23 := addCases_spaceout C N p δ Y2 Y3 h2 h3 pair23
+  have h123 := addCases_spaceout C N p δ Y1 (Fin.addCases Y2 Y3) h1 h23 (by
+    intro i j
+    refine Fin.addCases ?_ ?_ j
+    · intro j; simpa using pair12 i j
+    · intro j; simpa using pair13 i j)
+  exact addCases_spaceout C N p δ Y0 (Fin.addCases Y1 (Fin.addCases Y2 Y3))
+    h0 h123 (by
+      intro i j
+      refine Fin.addCases ?_ ?_ j
+      · intro j; simpa using pair01 i j
+      · intro j
+        refine Fin.addCases ?_ ?_ j
+        · intro j; simpa using pair02 i j
+        · intro j; simpa using pair03 i j)
+
+set_option maxHeartbeats 12000000 in
 /-- All nonzero quartet terms in the actual layout satisfy spaceout
 if their individual words do, their reference sites fit into the
 time slab [0,k], and all three distinct gap lengths have a positive
@@ -254,6 +325,8 @@ theorem quartetSites_spaceout_of_timeGaps (C : YM.Family g.core)
   have ha2 : a q.2.2.1 ≠ 0 := by intro h; simp [quartetWeight,h] at hq
   have ha3 : a q.2.2.2 ≠ 0 := by intro h; simp [quartetWeight,h] at hq
   obtain ⟨hb0,hb1,hb2,hb3⟩ := fourthCut_markStarts k n c d F hL
+  rw [hb0,hb1,hb2,hb3]
+  clear hb0 hb1 hb2 hb3
   let L := (C.side N p).val
   let K := k+1
   let S1 := (k+1)+(n+1)
@@ -273,21 +346,19 @@ theorem quartetSites_spaceout_of_timeGaps (C : YM.Family g.core)
   let T2 (j : Fin (r q.2.2.1)) := S2+(K-τ q.2.2.1 j)
   let T3 (j : Fin (r q.2.2.2)) := S3+τ q.2.2.2 j
   have ht0 (j : Fin (r q.1)) : Y0 j YM.timeAxis = (T0 j : ZMod L) := by
-    dsimp only [Y0,T0]
-    have hle : τ q.1 j ≤ K := (hk _ ha0 j).trans (Nat.le_succ k)
-    rw [reflectedPlacedSites_time,ht _ ha0,Nat.cast_sub hle] <;> simp [K]
-  have ht1 (j : Fin (r q.2.1)) : Y1 j YM.timeAxis = (T1 j : ZMod L) := by
-    dsimp only [Y1,T1]
-    rw [ordinaryPlacedSites_time,ht _ ha1,Nat.cast_add] <;> ring
-  have ht2 (j : Fin (r q.2.2.1)) : Y2 j YM.timeAxis = (T2 j : ZMod L) := by
-    dsimp only [Y2,T2]
-    have hle : τ q.2.2.1 j ≤ K := (hk _ ha2 j).trans (Nat.le_succ k)
-    rw [reflectedPlacedSites_time,ht _ ha2,Nat.cast_add,Nat.cast_sub hle] <;>
-      (dsimp only [K]; ring)
-  have ht3 (j : Fin (r q.2.2.2)) : Y3 j YM.timeAxis = (T3 j : ZMod L) := by
-    dsimp only [Y3,T3]
-    rw [ordinaryPlacedSites_time,ht _ ha3,Nat.cast_add] <;> ring
-  have b0 (j : Fin (r q.1)) : T0 j ≤ K := Nat.sub_le _ _
+    have hle : τ q.1 j ≤ k+1 := (hk _ ha0 j).trans (Nat.le_succ k)
+    have htime := reflectedPlacedSites_natTime k 0 (τ q.1 j) (x q.1) j (ht _ ha0 j) hle
+    simpa only [Nat.zero_add, Nat.cast_zero] using htime
+  have ht1 (j : Fin (r q.2.1)) : Y1 j YM.timeAxis = (T1 j : ZMod L) :=
+    ordinaryPlacedSites_natTime S1 (τ q.2.1 j) (x q.2.1) j (ht _ ha1 j)
+  have ht2 (j : Fin (r q.2.2.1)) : Y2 j YM.timeAxis = (T2 j : ZMod L) :=
+    reflectedPlacedSites_natTime k S2 (τ q.2.2.1 j) (x q.2.2.1) j
+      (ht _ ha2 j) ((hk _ ha2 j).trans (Nat.le_succ k))
+  have ht3 (j : Fin (r q.2.2.2)) : Y3 j YM.timeAxis = (T3 j : ZMod L) :=
+    ordinaryPlacedSites_natTime S3 (τ q.2.2.2 j) (x q.2.2.2) j (ht _ ha3 j)
+  have b0 (j : Fin (r q.1)) : T0 j ≤ 0+K := by
+    rw [Nat.zero_add]
+    exact Nat.sub_le _ _
   have b1 (j : Fin (r q.2.1)) : S1 ≤ T1 j ∧ T1 j ≤ S1+K :=
     ⟨Nat.le_add_right _ _, Nat.add_le_add_left ((hk _ ha1 j).trans (Nat.le_succ k)) S1⟩
   have b2 (j : Fin (r q.2.2.1)) : S2 ≤ T2 j ∧ T2 j ≤ S2+K :=
@@ -326,23 +397,10 @@ theorem quartetSites_spaceout_of_timeGaps (C : YM.Family g.core)
       (b2 i).1 (b2 i).2 (b3 j).1 (b3 j).2 g23.1 g23.2
     exact nativeSeparation_of_circularTimeMargin C N p m (T2 i) (T3 j) δ _ _ hm
       hgap.1 hgap.2 (ht2 i) (ht3 j) hδ
-  have h23 := addCases_spaceout C N p δ Y2 Y3 h2 h3 pair23
-  have h123 := addCases_spaceout C N p δ Y1 (Fin.addCases Y2 Y3) h1 h23 (by
-    intro i j
-    refine Fin.addCases ?_ ?_ j
-    · intro j; simpa using pair12 i j
-    · intro j; simpa using pair13 i j)
-  have hall := addCases_spaceout C N p δ Y0 (Fin.addCases Y1 (Fin.addCases Y2 Y3))
-    h0 h123 (by
-      intro i j
-      refine Fin.addCases ?_ ?_ j
-      · intro j; simpa using pair01 i j
-      · intro j
-        refine Fin.addCases ?_ ?_ j
-        · intro j; simpa using pair02 i j
-        · intro j; simpa using pair03 i j)
-  rw [hb0,hb1,hb2,hb3]
-  exact hall
+  change YM.FullVolume.spaceout C δ (N,p)
+    (Fin.addCases Y0 (Fin.addCases Y1 (Fin.addCases Y2 Y3)))
+  exact fourPieces_spaceout C N p δ Y0 Y1 Y2 Y3 h0 h1 h2 h3
+    pair01 pair02 pair03 pair12 pair13 pair23
 
 /-- Actual uniform fourth-moment estimate with the cross-quartet
 separation obligation discharged by within-word separation and
