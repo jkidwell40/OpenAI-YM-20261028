@@ -71,7 +71,9 @@ theorem nativePatternMoment_uniform_of_fixedBounds
 /-- The literal sites and labels at a forward or reflected block. -/
 def ordinaryPlacedSites {l : ℕ+} {r : ℕ} (b : ZMod l.val)
     (x : Fin r → YM.Lattice.Site l) : Fin r → YM.Lattice.Site l :=
-  fun j => x j + transferJoinSite (s := cubeSides l) b 0
+  fun j => @HAdd.hAdd (YM.Lattice.Site l) (YM.Lattice.Site l)
+    (YM.Lattice.Site l) inferInstance (x j)
+    (transferJoinSite (s := cubeSides l) b 0)
 
 def reflectedPlacedSites {l : ℕ+} {r : ℕ} (k : ℕ) (b : ZMod l.val)
     (x : Fin r → YM.Lattice.Site l) : Fin r → YM.Lattice.Site l :=
@@ -140,10 +142,11 @@ theorem nativeWeighted_placedMarks (C : YM.Family g.core)
         exact mul_le_mul_of_nonneg_left (hbound q) (norm_nonneg _)
       · intro b U
         constructor
-        · exact congrArg (fun z : ℂ => a i * z) (hread b U).1
+        · simpa only [ordinaryPlacedSites] using
+            congrArg (fun z : ℂ => a i * z) (hread b U).1
         · have hr := (hread b U).2
           unfold wilsonReflectedBlockMark transferReflectedMark at hr ⊢
-          rw [map_mul, hr]
+          rw [map_mul, hr] <;> rfl
   choose G hG M hM hbound hread using hterm
   let F : WilsonOpenBlockData g (cubeSides (C.side N p)) k → ℂ :=
     fun q => ∑ i, G i q
@@ -194,13 +197,23 @@ theorem quartet_sum_expand {ι : Type} [Fintype ι]
     (∑ i, A i) * (∑ j, B j) * (∑ h, D h) * (∑ l, E l) =
       ∑ q : ι × ι × ι × ι, A q.1 * (B q.2.1 * (D q.2.2.1 * E q.2.2.2)) := by
   simp only [Fintype.sum_prod_type]
-  simp only [← Finset.mul_sum, mul_assoc]
+  simp only [← Finset.mul_sum, ← Finset.sum_mul, mul_assoc]
 
 /-- Total absolute weight of the genuine four-fold expansion. -/
 theorem quartetWeight_mass {ι : Type} [Fintype ι] (a : ι → ℂ) :
     (∑ q : ι × ι × ι × ι, ‖quartetWeight a q‖) = (∑ i, ‖a i‖)^4 := by
   simp only [quartetWeight, norm_mul, RCLike.norm_conj, Fintype.sum_prod_type]
-  simp only [← Finset.mul_sum] <;> ring
+  simp only [← Finset.mul_sum, ← Finset.sum_mul, mul_assoc] <;> ring
+
+/-- Split two concatenated label/site maps together.  This helper uses
+the concrete sum of the two Fin arities, rather than asking simp to
+infer that sum through a dependent quartet index. -/
+private theorem product_addCases_pair {a b : ℕ} {X Y : Type*}
+    (f : X → Y → ℂ) (u₁ : Fin a → X) (u₂ : Fin b → X)
+    (w₁ : Fin a → Y) (w₂ : Fin b → Y) :
+    (∏ i : Fin (a+b), f (Fin.addCases u₁ u₂ i) (Fin.addCases w₁ w₂ i)) =
+      (∏ i, f (u₁ i) (w₁ i)) * (∏ i, f (u₂ i) (w₂ i)) := by
+  rw [Fin.prod_univ_add] <;> simp
 
 /-- Product over the concatenated lattice word equals the four
 individual native products in the actual orientation and placement. -/
@@ -223,7 +236,34 @@ theorem quartet_product_eq (C : YM.Family g.core) (N p k : ℕ)
         (reflectedPlacedSites k b2 (x q.2.2.1) j) U) *
       (∏ j, C.seen (N := N) (p := p) (v (pat q.2.2.2) j)
         (ordinaryPlacedSites b3 (x q.2.2.2) j) U))) := by
-  simp [quartetArity, quartetLabels, quartetSites, quartetPattern, Fin.prod_univ_add]
+  let f : C.book.Token → YM.Lattice.Site (C.side N p) → ℂ :=
+    fun w y => C.seen (N := N) (p := p) w y U
+  let V0 : Fin (r (pat q.1)) → C.book.Token :=
+    fun j => C.book.reflectedToken YM.timeAxis (v (pat q.1) j)
+  let V1 : Fin (r (pat q.2.1)) → C.book.Token := v (pat q.2.1)
+  let V2 : Fin (r (pat q.2.2.1)) → C.book.Token :=
+    fun j => C.book.reflectedToken YM.timeAxis (v (pat q.2.2.1) j)
+  let V3 : Fin (r (pat q.2.2.2)) → C.book.Token := v (pat q.2.2.2)
+  let X0 : Fin (r (pat q.1)) → YM.Lattice.Site (C.side N p) :=
+    reflectedPlacedSites k b0 (x q.1)
+  let X1 : Fin (r (pat q.2.1)) → YM.Lattice.Site (C.side N p) :=
+    ordinaryPlacedSites b1 (x q.2.1)
+  let X2 : Fin (r (pat q.2.2.1)) → YM.Lattice.Site (C.side N p) :=
+    reflectedPlacedSites k b2 (x q.2.2.1)
+  let X3 : Fin (r (pat q.2.2.2)) → YM.Lattice.Site (C.side N p) :=
+    ordinaryPlacedSites b3 (x q.2.2.2)
+  change
+    (∏ j : Fin (r (pat q.1) + (r (pat q.2.1) +
+      (r (pat q.2.2.1) + r (pat q.2.2.2)))),
+      f (Fin.addCases V0 (Fin.addCases V1 (Fin.addCases V2 V3)) j)
+        (Fin.addCases X0 (Fin.addCases X1 (Fin.addCases X2 X3)) j)) =
+    (∏ j, f (V0 j) (X0 j)) *
+      ((∏ j, f (V1 j) (X1 j)) *
+        ((∏ j, f (V2 j) (X2 j)) * (∏ j, f (V3 j) (X3 j))))
+  rw [product_addCases_pair f V0 (Fin.addCases V1 (Fin.addCases V2 V3))
+        X0 (Fin.addCases X1 (Fin.addCases X2 X3)),
+      product_addCases_pair f V1 (Fin.addCases V2 V3) X1 (Fin.addCases X2 X3),
+      product_addCases_pair f V2 V3 X2 X3]
 
 /-- Exact weighted expansion at the actual canonical four-mark starts.
 The hypotheses hP,hR are precisely the two outputs of
@@ -484,7 +524,9 @@ theorem nativeSmearWeight_spaceout_largeVolume (C : YM.Family g.core)
     rw [hlift] at hh
     have hhR : ((q b).natAbs : ℝ) ≤ (YM.Lattice.separation (x i) (x j) : ℝ) := by
       exact_mod_cast hh
-    rw [hdiff,abs_mul,abs_of_pos ha,← Int.cast_natAbs]
+    have hcast : ((q b).natAbs : ℝ) = |(q b : ℝ)| := by
+      simp only [Nat.cast_natAbs, Int.cast_abs]
+    rw [hdiff,abs_mul,abs_of_pos ha,← hcast]
     exact mul_le_mul_of_nonneg_left hhR ha.le
   have H := (hspread z hz i j hij).trans
     (Finset.sum_le_sum (fun b _ => hc b))
