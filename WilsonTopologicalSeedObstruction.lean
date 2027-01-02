@@ -143,7 +143,7 @@ theorem binaryCharacterSum_nonneg (d : A →+ (P → ZMod 2)) (s : Finset P) :
     have hadd (a : A) : f (a + t) = f a * f t := by
       simp only [f, map_add, binaryWord_add]
     have htranslate : (∑ a : A, f (a + t)) = ∑ a : A, f a :=
-      (Equiv.addRight t).sum_comp f
+      Equiv.sum_comp (Equiv.addRight t) f
     have hneg : (∑ a : A, f (a + t)) = -(∑ a : A, f a) := by
       simp only [hadd, ht', mul_neg, mul_one, Finset.sum_neg_distrib]
     linarith
@@ -239,8 +239,9 @@ theorem binaryPartition_peierls (d : A →+ (P → ZMod 2)) (q : ℝ)
     have he : (ω + d a) + binaryMask Γ = (ω + binaryMask Γ) + d a := by
       abel
     rw [he]
-    exact Finset.single_le_sum (fun Δ _ =>
-      mul_nonneg (pow_nonneg hq _) (binaryWeight_nonneg q hq _)) hΓ
+    exact Finset.single_le_sum (fun (Δ : Finset P) _ =>
+      mul_nonneg (pow_nonneg hq Δ.card)
+        (binaryWeight_nonneg q hq ((ω + binaryMask Δ) + d a))) hΓ
   calc
     binaryPartition d q ω ≤ ∑ a : A,
         ∑ Γ ∈ G, q ^ Γ.card * binaryWeight q ((ω + binaryMask Γ) + d a) :=
@@ -406,9 +407,9 @@ theorem binaryPlaneFlux_curl {l : ℕ} [NeZero l]
     rw [binaryPlaneSite_step_zero, binaryPlaneSite_step_time] <;> rfl
   have hu : (∑ u : ZMod l, ∑ v : ZMod l, h (u+1) v) =
       ∑ u : ZMod l, ∑ v : ZMod l, h u v :=
-    (Equiv.addRight (1 : ZMod l)).sum_comp (fun u => ∑ v : ZMod l, h u v)
+    Equiv.sum_comp (Equiv.addRight (1 : ZMod l)) (fun u => ∑ v : ZMod l, h u v)
   have hv (u : ZMod l) : (∑ v : ZMod l, f u (v+1)) =
-      ∑ v : ZMod l, f u v := (Equiv.addRight (1 : ZMod l)).sum_comp (f u)
+      ∑ v : ZMod l, f u v := Equiv.sum_comp (Equiv.addRight (1 : ZMod l)) (f u)
   have htwo : ∀ z : ZMod 2, z+z = 0 := by decide
   unfold binaryPlaneFlux
   simp_rw [hlocal, Finset.sum_add_distrib, hu, hv]
@@ -475,7 +476,8 @@ theorem binaryFlux_area_lower {l : ℕ} [NeZero l]
     · simpa [f, binaryPlaneSite] using h1
     · simpa [f, binaryPlaneSite] using h2
   have hc := Fintype.card_le_of_injective f hinj
-  simpa [S, Fintype.card_prod, ZMod.card, pow_two] using hc
+  change l^2 ≤ S.card
+  simpa only [Fintype.card_prod, ZMod.card, Fintype.card_coe, pow_two] using hc
 
 /-- Sum the local closed-cube law between two parallel planes. The other
 four faces occur in translated pairs and cancel under the periodic sums.
@@ -490,14 +492,14 @@ theorem binaryPlaneFlux_transport {l : ℕ} [NeZero l]
       f u v + f u (v+1) + h u v + h (u+1) v = 0) :
     binaryPlaneFlux B a b = binaryPlaneFlux B c d := by
   have hv (u : ZMod l) : (∑ v : ZMod l, f u (v+1)) =
-      ∑ v : ZMod l, f u v := (Equiv.addRight (1 : ZMod l)).sum_comp (f u)
+      ∑ v : ZMod l, f u v := Equiv.sum_comp (Equiv.addRight (1 : ZMod l)) (f u)
   have hu : (∑ u : ZMod l, ∑ v : ZMod l, h (u+1) v) =
       ∑ u : ZMod l, ∑ v : ZMod l, h u v :=
-    (Equiv.addRight (1 : ZMod l)).sum_comp (fun u => ∑ v : ZMod l, h u v)
+    Equiv.sum_comp (Equiv.addRight (1 : ZMod l)) (fun u => ∑ v : ZMod l, h u v)
   have hs : (∑ u : ZMod l, ∑ v : ZMod l,
-      B (binaryPlaneSite u v a b, binaryTimeFace) +
-      B (binaryPlaneSite u v c d, binaryTimeFace) +
-      f u v + f u (v+1) + h u v + h (u+1) v) = 0 := by
+      (B (binaryPlaneSite u v a b, binaryTimeFace) +
+       B (binaryPlaneSite u v c d, binaryTimeFace) +
+       f u v + f u (v+1) + h u v + h (u+1) v)) = 0 := by
     simp only [hcube, Finset.sum_const_zero]
   simp_rw [Finset.sum_add_distrib, hv, hu] at hs
   let F := ∑ u : ZMod l, ∑ v : ZMod l, f u v
@@ -575,9 +577,8 @@ theorem binarySector_traceSquare_le {ι : Type*} (x : ι → ℝ) (sgn : ι → 
       simp only [h, if_true, mul_zero, add_zero, pow_two]
       exact mul_le_mul_of_nonneg_right hi (hn i)
     · have hi := le_hasSum hm i (fun k _ => hminus k)
-      simp only [h, if_false] at hi
-      simp only [h, if_false, mul_zero, zero_add, pow_two]
-      exact mul_le_mul_of_nonneg_right hi (hn i)
+      have hi' : x i ≤ (S-R)/2 := by simpa [h] using hi
+      simpa [h, pow_two] using mul_le_mul_of_nonneg_right hi' (hn i)
   calc
     Q ≤ _ := hle
     _ = _ := by ring
