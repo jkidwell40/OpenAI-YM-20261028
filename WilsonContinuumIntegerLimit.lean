@@ -180,10 +180,10 @@ theorem nativePositiveSmear_integerSamples (C : YM.Family g.core)
     omega
   have hnExact : S.n = t*D := by
     change Nat.floor ((t:ℝ)*(D:ℝ)) = t*D
-    rw [← Nat.cast_mul] <;> simp
+    rw [← Nat.cast_mul, Nat.floor_natCast]
   have heExact : S.extra = u*D := by
     change Nat.floor ((u:ℝ)*(D:ℝ)) = u*D
-    rw [← Nat.cast_mul] <;> simp
+    rw [← Nat.cast_mul, Nat.floor_natCast]
   have hs1 : S.n0+S.n+1 = (1+t)*D := by
     rw [hnExact,Nat.add_mul,one_mul]
     omega
