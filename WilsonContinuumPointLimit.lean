@@ -51,7 +51,7 @@ def jointPushLinear (a b : ℕ) :
   left_inv z := by
     change WithLp.toLp 2 (jointLeft a b (jointPush 0 z.ofLp.1 z.ofLp.2),
       jointRight a b 0 (jointPush 0 z.ofLp.1 z.ofLp.2)) = z
-    rw [jointPush_left, jointPush_right] <;> rfl
+    rw [jointPush_left, jointPush_right]
   right_inv z := jointPush_inverse 0 z
   map_add' x y := by
     apply PiLp.ext
@@ -221,7 +221,12 @@ theorem jointSeparatedTest_unitMass {a b : ℕ}
   rw [hprod]
   change (∫ z : Points a × Points b, (f z.1).re * (h z.2).re
     ∂((volume : Measure (Points a)).prod (volume : Measure (Points b)))) = 1
-  rw [integral_prod_mul, fi,hi,mul_one]
+  calc
+    _ = (∫ x : Points a, (f x).re) * (∫ y : Points b, (h y).re) :=
+      integral_prod_mul (μ := (volume : Measure (Points a)))
+        (ν := (volume : Measure (Points b)))
+        (fun x : Points a => (f x).re) (fun y : Points b => (h y).re)
+    _ = 1 := by rw [fi,hi,mul_one]
 
 /-- Integrating a continuous-at-the-support correlation against a
 positive unit-mass compactly supported test differs from the point
@@ -253,8 +258,10 @@ theorem normalizedTest_error {n : ℕ} (f : WilsonFamily.SeparatedTest n)
     intro z hz
     change f z * R z ≠ 0 at hz
     exact fun he => hz (by simp [he]))
-  have hWi := hW.integrable_of_hasCompactSupport hK
-  have hfi := f.contDiff.continuous.integrable_of_hasCompactSupport f.hasCompactSupport
+  have hWi : Integrable W (volume : Measure (Points n)) :=
+    hW.integrable_of_hasCompactSupport (μ := volume) hK
+  have hfi : Integrable (fun z : Points n => f z) (volume : Measure (Points n)) :=
+    f.contDiff.continuous.integrable_of_hasCompactSupport (μ := volume) f.hasCompactSupport
   have hHi : Integrable H := hfi.mul_const _
   have hfint : (∫ z, f z) = (1 : ℂ) := by
     calc
@@ -267,7 +274,7 @@ theorem normalizedTest_error {n : ℕ} (f : WilsonFamily.SeparatedTest n)
     rw [integral_mul_const,hfint,one_mul]
   have hRei : Integrable (fun z => (f z).re) :=
     (Complex.continuous_re.comp f.contDiff.continuous).integrable_of_hasCompactSupport
-      (f.hasCompactSupport.mono (by
+      (μ := volume) (f.hasCompactSupport.mono (by
         intro z hz
         exact fun he => hz (by simp [he])))
   change ‖(∫ z, W z) - R z₀‖ ≤ ε
@@ -333,13 +340,23 @@ theorem nativeIntegerSmear_tendsto_points (C : YM.Family g.core)
       (hc z₀ hz₀).continuousAt ((WilsonFamily.separated (r i+r j)).isOpen.mem_nhds hz₀)
     have hcJ : ContinuousAt (fun p : Points (r i) × Points (r j) =>
         R (jointPush (q:ℝ) p.1 p.2)) (x i,x j) :=
-      hc₀.comp (jointPush_continuous (r i) (r j) (q:ℝ)).continuousAt
+      by
+        let J : Points (r i) × Points (r j) → Points (r i+r j) :=
+          fun p => jointPush (q:ℝ) p.1 p.2
+        have hJ : ContinuousAt J (x i,x j) :=
+          (jointPush_continuous (r i) (r j) (q:ℝ)).continuousAt
+        have hR : ContinuousAt R (J (x i,x j)) := hc₀
+        change ContinuousAt (R ∘ J) (x i,x j)
+        exact hR.tendsto.comp hJ.tendsto
     apply Metric.tendsto_nhds.2
     intro ε hε
     obtain ⟨δ,hδ,hclose⟩ := Metric.continuousAt_iff.mp hcJ (ε/2) (by positivity)
     have hsmall : ∀ᶠ l : ℕ in atTop, 1/((l:ℝ)+1) < δ := by
       filter_upwards [Metric.tendsto_nhds.1 wilsonReciprocalTolerance_tendsto_zero δ hδ] with l hl
-      simpa [Real.dist_eq, abs_of_nonneg (by positivity : 0 ≤ 1/((l:ℝ)+1))] using hl
+      change dist (1 / ((l:ℝ)+1)) 0 < δ at hl
+      have hlo : 0 ≤ 1 / ((l:ℝ)+1) := by positivity
+      rw [Real.dist_eq, sub_zero, abs_of_nonneg hlo] at hl
+      exact hl
     filter_upwards [hsmall] with l hl
     let f := jointSeparatedTest (test l i) (test l j) (q:ℝ) (by positivity)
       (hpos l i) (hpos l j)
