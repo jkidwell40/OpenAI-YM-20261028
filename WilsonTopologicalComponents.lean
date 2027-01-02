@@ -126,9 +126,9 @@ theorem binaryCentralSeam_cubeClosed (l : ℕ) :
   have hzT (y : BinarySite l) :
       binaryCentralSeam l (y,binarySideFaceT j) = 0 := by
     simp [binaryCentralSeam,hT]
-  have hs0 : (x+binaryStep (binaryTransAxis j)) 0 = x 0 := by
+  have hs0 : ((x + binaryStep (l := l) (binaryTransAxis j)) : BinarySite l) 0 = x 0 := by
     fin_cases j <;> simp [binaryStep,binaryTransAxis,Pi.add_apply,Pi.single_apply]
-  have hsT : (x+binaryStep (binaryTransAxis j)) timeAxis = x timeAxis := by
+  have hsT : ((x + binaryStep (l := l) (binaryTransAxis j)) : BinarySite l) timeAxis = x timeAxis := by
     fin_cases j <;>
       simp [binaryStep,binaryTransAxis,timeAxis,Pi.add_apply,Pi.single_apply]
   have hsame :
