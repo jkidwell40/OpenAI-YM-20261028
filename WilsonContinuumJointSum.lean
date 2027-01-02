@@ -5,6 +5,8 @@ import WilsonContinuumJointTest
 
 Verified Stage 9AD: ce513085dcb867c78c9a10643da41530484ef835
 (827 standard-only axiom reports).
+Fix 1 for failed Stage 9AE commit 8338d695577d0386ab50854d6d36dc16b8166bda.
+Explicit site subtraction, reflected inverse, cells, label and sum elaboration.
 
 Reindex the full centered native two-mark sum on the actual torus.
 Both directions of the strict-cell argument are needed: a nonzero
@@ -50,13 +52,14 @@ def nativeJointSitesEquiv (l : ℕ+) (s a b : ℕ) :
   invFun z :=
     (fun i => YM.Lattice.affine (YM.Signed.mirror YM.timeAxis)
       (0 : YM.Lattice.Site l) (z (Fin.castAdd b i)),
-     fun j => z (Fin.natAdd a j) -
-       (transferJoinSite (s := cubeSides l) (s : ZMod l.val) 0 : YM.Lattice.Site l))
+     fun j => @HSub.hSub (YM.Lattice.Site l) (YM.Lattice.Site l)
+       (YM.Lattice.Site l) inferInstance (z (Fin.natAdd a j))
+       (transferJoinSite (s := cubeSides l) (s : ZMod l.val) 0))
   left_inv := by
     intro xy
     apply Prod.ext
     · funext i
-      simp [nativeSiteReflect_twice]
+      simpa [YM.Lattice.affine] using nativeSiteReflect_twice l (xy.1 i)
     · funext j
       simp [ordinaryPlacedSites]
   right_inv := by
@@ -64,7 +67,7 @@ def nativeJointSitesEquiv (l : ℕ+) (s a b : ℕ) :
     funext i
     refine Fin.addCases ?_ ?_ i
     · intro j
-      simp [nativeSiteReflect_twice]
+      simpa [YM.Lattice.affine] using nativeSiteReflect_twice l (z (Fin.castAdd b j))
     · intro j
       simp [ordinaryPlacedSites]
 
@@ -84,17 +87,19 @@ theorem nativePlace_unshift_inside (C : YM.Family g.core) (N p s : ℕ)
     (hx : ∀ i : Axis, -(C.S.radius p) <
         (C.S.place (m := N) (p := p) x - jointTimeShift ((s:ℝ)*C.S.a N)) i ∧
       (C.S.place (m := N) (p := p) x - jointTimeShift ((s:ℝ)*C.S.a N)) i < C.S.radius p) :
-    C.S.place (m := N) (p := p) (x -
-      (transferJoinSite (s := cubeSides (C.side N p)) (s : ZMod (C.side N p).val) 0 :
-        YM.Lattice.Site (C.side N p))) =
+    C.S.place (m := N) (p := p)
+      (@HSub.hSub (YM.Lattice.Site (C.side N p)) (YM.Lattice.Site (C.side N p))
+        (YM.Lattice.Site (C.side N p)) inferInstance x
+        (transferJoinSite (s := cubeSides (C.side N p)) (s : ZMod (C.side N p).val) 0)) =
       C.S.place (m := N) (p := p) x - jointTimeShift ((s:ℝ)*C.S.a N) := by
   let y := YM.Lattice.lift x - jointCoverShift s
   have hy : C.S.gridPoint N y =
       C.S.place (m := N) (p := p) x - jointTimeShift ((s:ℝ)*C.S.a N) :=
     nativeGridPoint_unshift C N s _
-  have hw : YM.Lattice.wrap (C.side N p) y = x -
-      (transferJoinSite (s := cubeSides (C.side N p)) (s : ZMod (C.side N p).val) 0 :
-        YM.Lattice.Site (C.side N p)) := by
+  have hw : YM.Lattice.wrap (C.side N p) y =
+      @HSub.hSub (YM.Lattice.Site (C.side N p)) (YM.Lattice.Site (C.side N p))
+        (YM.Lattice.Site (C.side N p)) inferInstance x
+        (transferJoinSite (s := cubeSides (C.side N p)) (s : ZMod (C.side N p).val) 0) := by
     dsimp only [y]
     rw [map_sub,YM.Lattice.wrap_lift,jointCoverShift_wrap]
   rw [← hw, nativePlace_wrap_inside C N p y (fun i => by rw [hy]; exact hx i), hy]
@@ -131,13 +136,13 @@ theorem nativeJointSitesEquiv_symm_place (C : YM.Family g.core)
     intro i
     rw [jointLeft_coord]
     have h := nativePlace_reflect_inside C N p (z (Fin.castAdd b i)) (fun d => by
-      simpa only [jointLeft_coord] using hl i d)
+      simpa [jointLeft_coord,YM.Extraction.Order.cells] using hl i d)
     exact h
   · apply PiLp.ext
     intro i
     rw [jointRight_coord]
     have h := nativePlace_unshift_inside C N p s (z (Fin.natAdd a i)) (fun d => by
-      simpa only [jointRight_coord] using hr i d)
+      simpa [jointRight_coord,YM.Extraction.Order.cells] using hr i d)
     exact h
 
 /-- Exact weights on the WHOLE torus, not only on the nonzero
@@ -245,7 +250,8 @@ theorem nativeJointPairSum_eq_smear (C : YM.Family g.core) {a b : ℕ}
   intro N p s hp hq hqQ
   let e := nativeJointSitesEquiv (C.side N p) s a b
   let J := jointSeparatedTest f h ((s:ℝ)*C.S.a N) hq hf hh
-  let labels := Fin.addCases (fun i => C.book.reflectedToken YM.timeAxis (v i)) w
+  let labels : Fin (a+b) → C.book.Token :=
+    Fin.addCases (fun i => C.book.reflectedToken YM.timeAxis (v i)) w
   let F : (Fin (a+b) → YM.Lattice.Site (C.side N p)) → ℂ :=
     fun z => publicSmearWeight (wilsonFamily C) N p J z *
       (wilsonFamily C).finiteMoment N p labels z
@@ -320,10 +326,11 @@ theorem nativePositiveSmearPair_eq_jointSmears (C : YM.Family g.core)
   intro i _
   apply Finset.sum_congr rfl
   intro j _
-  have hi : (∑ j : Fin m, P i j) ≤ B :=
-    Finset.single_le_sum (fun k _ => Nat.zero_le _) (Finset.mem_univ i)
+  have hi : (∑ j : Fin m, P i j) ≤ B := by
+    unfold B
+    exact Finset.single_le_sum (fun k _ => Nat.zero_le (∑ j : Fin m, P k j)) (Finset.mem_univ i)
   have hj : P i j ≤ ∑ k : Fin m, P i k :=
-    Finset.single_le_sum (fun k _ => Nat.zero_le _) (Finset.mem_univ j)
+    Finset.single_le_sum (fun k _ => Nat.zero_le (P i k)) (Finset.mem_univ j)
   rw [hP i j N p s (hj.trans (hi.trans hp)) hq hqQ]
 
 end WilsonNativeLocalization
