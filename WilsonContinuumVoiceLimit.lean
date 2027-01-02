@@ -421,7 +421,7 @@ theorem actualFunded_hierarchy_massGap_of_seed
     q.per.monotone, hPeriod, hp, ?_⟩
   intro hBound
   have hSeed := wilsonDyadicSmallDefect_of_period_and_bound (wilsonFamily C)
-    (p.refine q).per q.per (wilsonFamily C).period a hPeriod hBound
+    (p.refine q).per q.per ((wilsonFamily C).period a) hPeriod hBound
   exact nativeFinalMassGap_of_seed F Q R.makes (regular C hg R.makes)
     (actualFunded_fixedBounds g hg b hb) (p.refine q).per (p.refine q).per.monotone hp hSeed
 
