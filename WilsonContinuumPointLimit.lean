@@ -266,9 +266,11 @@ theorem normalizedTest_error {n : ℕ} (f : WilsonFamily.SeparatedTest n)
   have hfint : (∫ z, f z) = (1 : ℂ) := by
     calc
       _ = ∫ z, ((f z).re : ℂ) := congrArg (fun k : Points n → ℂ => ∫ z, k z) (funext hr)
-      _ = ((∫ z, (f z).re) : ℂ) := by
-        first | exact integral_ofReal | exact RCLike.integral_ofReal | simp
-      _ = 1 := by rw [hi]; norm_num
+      _ = Complex.ofReal (∫ z : Points n, (f z).re) := by
+        first
+        | exact integral_complex_ofReal (μ := volume) (f := fun z : Points n => (f z).re)
+        | exact integral_ofReal (μ := volume) (f := fun z : Points n => (f z).re)
+      _ = 1 := by rw [hi] <;> norm_num
   have hHint : (∫ z, H z) = R z₀ := by
     unfold H
     rw [integral_mul_const,hfint,one_mul]
