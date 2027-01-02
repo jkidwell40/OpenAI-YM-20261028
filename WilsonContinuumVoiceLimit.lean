@@ -381,6 +381,17 @@ theorem actualFunded_hierarchy_massGap_of_seed
   obtain ⟨M,hM⟩ := actualFundedWilson_period_formula g hg b hb
   obtain ⟨_,allOrders⟩ :=
     continuum_with_position_tests.{0,0} (GaugeGroup.coreSimple hg) hb
+  -- Expose the quantified anchor after reducing the theorem's outer let.
+  -- The local C is definitionally the same actual funded family.
+  change ∀ a : ℕ, ∃ (order exponent : ℕ → ℕ) (T : Hierarchy (wilsonFamily (g := g) C)),
+      StrictMono order ∧ StrictMono exponent ∧
+      (∀ k : ℕ, (wilsonFamily C).period (order k) =
+        (wilsonFamily C).period a * (2 : ℕ+)^(exponent k)) ∧
+      T.Properties order ∧
+      ((∃ N₀ : ℕ, ∀ N : ℕ, N₀ ≤ N → ∀ k : ℕ,
+        wilsonDefect (wilsonFamily C) N (order k)
+          ((wilsonFamily C).period a * (wilsonFamily C).denominator N) ≤ (1/4096 : ℝ)) →
+        T.theory.HasMassGap)
   intro a
   let p : Extraction.Order :=
     ⟨Extraction.Sequence.full,
