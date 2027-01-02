@@ -263,7 +263,7 @@ theorem nativeJointPairSum_eq_smear (C : YM.Family g.core) {a b : ℕ}
       apply Finset.sum_congr rfl
       intro xy _
       dsimp only [F,J,e,labels]
-      rw [hP N p s hp hq hqQ xy]
+      rw [hP N p s hp hq hqQ xy] <;> rfl
     _ = _ := Equiv.sum_comp e F
 
 
